@@ -3886,7 +3886,7 @@ function drawMenuBg(){
   });
 }
 /* ===== دخول جوجل + حفظ البيانات ===== */
-const GOOGLE_CLIENT_ID = '';   // حط هنا الـ Client ID بتاعك من Google Cloud
+const GOOGLE_CLIENT_ID = '140092251120-fiu8ccc5pv9s5ci9qkqr0amhj4p2sjqa.apps.googleusercontent.com';   // حط هنا الـ Client ID بتاعك من Google Cloud
 let gUser = null; try { gUser = JSON.parse(localStorage.getItem('tg_guser') || 'null'); } catch (e) {}
 const saveKey = () => 'tg_save_' + (gUser ? gUser.sub : 'guest');
 function saveGame(){
