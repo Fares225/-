@@ -4,13 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="تاكسي الجيزة">
-<script>if('serviceWorker' in navigator && location.protocol!=='file:'){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+<link rel="icon" href="Cairo Taxi_ Pyramids and Checkerboard Adventure.png">
 <title>تاكسي الجيزة</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -250,6 +244,31 @@ input{-webkit-user-select:text;user-select:text}
 #hungertxt{line-height:20px;font-weight:700}
 #modelbl{top:110px;font-size:13.5px;font-weight:700;padding:4px 12px;border-radius:12px;background:rgba(14,20,36,.65);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 #job{top:142px;padding:8px 13px;border-radius:14px;background:linear-gradient(135deg,rgba(10,125,62,.9),rgba(8,92,62,.8));border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+
+/* ===== ترتيب الشاشة على الموبايل ===== */
+@media (pointer:coarse){
+  #btnAct,#btnHold,#btnPhone,#btnChat{display:flex!important}
+  .fab{width:58px;height:58px;font-size:25px}
+  #speedo{right:8px;bottom:8px;width:136px;transform:none}
+  #speedo #speed{font-size:44px}
+  #btnAct{right:12px;bottom:118px;width:66px;height:66px}
+  #btnHold{right:88px;bottom:118px}
+  #btnNitro{right:164px;bottom:118px}
+  #btnPhone{right:12px;bottom:192px}
+  #btnChat{right:88px;bottom:192px;width:50px;height:50px;font-size:22px}
+  .fab.rad{width:40px;height:40px;font-size:18px;top:12px;bottom:auto!important}
+  #btnHorn{right:122px!important}#btnNext{right:170px!important}#btnMute{right:218px!important}
+  #mini{width:100px;height:100px;right:8px;top:8px}
+  #hint{bottom:112px;font-size:14px;padding:6px 12px}
+  #money{font-size:15px;padding:6px 10px}
+  #hungerwrap{width:130px;height:16px;top:72px}
+  #modelbl{top:96px;font-size:12px}
+  #job{top:122px;font-size:12px;max-width:46vw;padding:6px 9px}
+  #chatlog{bottom:104px}
+  #phone{right:auto;left:50%;bottom:8px;height:min(94vh,560px);width:calc(min(94vh,560px) * .486);transform:translate(-50%,130%)}
+  #phone.show{transform:translate(-50%,0)}
+  body.ph .fab{opacity:0;pointer-events:none}
+}
 </style>
 </head>
 <body>
@@ -373,7 +392,7 @@ const COARSE = window.matchMedia && window.matchMedia('(pointer:coarse)').matche
 
 /* ================= Renderer / Scene ================= */
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+const renderer = new THREE.WebGLRenderer({canvas, antialias:!COARSE, powerPreference:'high-performance'});
 let hq = true;
 let curPR = 1, perfAcc = 0, perfN = 0;
 const maxPR = () => hq ? Math.min(window.devicePixelRatio || 1, 2) : 1;
@@ -509,7 +528,7 @@ const WALL_TILE = 6, GLASS_TILE = 8;
 
 /* ================= Batching (كل المباني في قليل من الـ draw calls) ================= */
 class Batch {
-  constructor(){ this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.v = 0; }
+  constructor(){ this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.v = 0; this.g = []; }
   face(vs, nx, ny, nz, col, uv){
     const r = ((col>>16)&255)/255, g = ((col>>8)&255)/255, b = (col&255)/255;
     for (let k=0; k<4; k++){
@@ -517,6 +536,7 @@ class Batch {
       this.p.push(v[0], v[1], v[2]); this.n.push(nx, ny, nz);
       this.u.push(uv[k][0], uv[k][1]); this.c.push(r, g, b);
     }
+    this.g.push(this.i.length, 6, vs[0][0], vs[0][2]);
     const o = this.v; this.i.push(o, o+1, o+2, o, o+2, o+3); this.v += 4;
   }
   box(cx, y0, cz, w, h, d, col, tile){
@@ -537,6 +557,7 @@ class Batch {
     const l = Math.hypot(nx,ny,nz) || 1; nx /= l; ny /= l; nz /= l;
     const r = ((col>>16)&255)/255, g = ((col>>8)&255)/255, bl = (col&255)/255;
     for (const v of [a,b,c]){ this.p.push(v[0],v[1],v[2]); this.n.push(nx,ny,nz); this.u.push(0.03,0.03); this.c.push(r,g,bl); }
+    this.g.push(this.i.length, 3, a[0], a[2]);
     const o = this.v; this.i.push(o, o+1, o+2); this.v += 3;
   }
   pyramid(cx, y0, cz, w, h, d, col){
@@ -569,15 +590,36 @@ class Batch {
       }
     }
   }
-  toMesh(mat){
+  toMesh(mat){      // مقسّمة لقطع 600م عشان الكارت ما يرسمش مدينة بعيدة
     if (!this.v) return null;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setIndex(this.i);
-    const m = new THREE.Mesh(g, mat); scene.add(m); return m;
+    const CELL = 600, I = this.i, G = this.g, cells = new Map(), out = [];
+    for (let q = 0; q < G.length; q += 4){
+      const key = Math.floor(G[q+2]/CELL) + ',' + Math.floor(G[q+3]/CELL);
+      let a = cells.get(key); if (!a){ a = []; cells.set(key, a); } a.push(G[q], G[q+1]);
+    }
+    cells.forEach(list => {
+      const p = [], n = [], u = [], c = [], idx = [], map = new Map();
+      for (let q = 0; q < list.length; q += 2){
+        const s = list[q], len = list[q+1];
+        for (let k = 0; k < len; k++){
+          const old = I[s+k]; let nv = map.get(old);
+          if (nv === undefined){
+            nv = p.length/3; map.set(old, nv);
+            p.push(this.p[old*3], this.p[old*3+1], this.p[old*3+2]); n.push(this.n[old*3], this.n[old*3+1], this.n[old*3+2]);
+            u.push(this.u[old*2], this.u[old*2+1]); c.push(this.c[old*3], this.c[old*3+1], this.c[old*3+2]);
+          }
+          idx.push(nv);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      g.setIndex(idx);
+      const m = new THREE.Mesh(g, mat); scene.add(m); out.push(m);
+    });
+    return out;
   }
 }
 const bWall = new Batch(), bGlass = new Batch(), bPlain = new Batch(), bGlow = new Batch();
@@ -607,14 +649,17 @@ function add(parent, geo, mat, x, y, z, sx, sy, sz){
 }
 const shade = (hex, f) => mixHex(hex, f < 1 ? 0x000000 : 0xffffff, f < 1 ? 1-f : f-1);
 
-function buildAvatar(L){
+const shadowGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI/2), shadowMat = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:0.3, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
+function addShadow(g, sx, sz){ const m = new THREE.Mesh(shadowGeo, shadowMat); m.position.y = 0.07; m.scale.set(sx, 1, sz); g.add(m); return g; }
+function buildAvatar(L){ return addShadow(buildAvatarBase(L), 0.38, 0.32); }
+function buildAvatarBase(L){
   L = L || DEFAULT_LOOK;
   const fem = L[0] === 1, w = fem ? 0.9 : 1;
   const skinC = SKIN[L[1] % SKIN.length], skin = lam(skinC);
-  const topStyle = L[4] % 5, topM = lam(CLOTH[L[5] % CLOTH.length]);
-  const pantsStyle = L[6] % 3, pantsM = lam(PANTSC[L[7] % PANTSC.length]);
-  const shoeM = lam(CLOTH[L[8] % CLOTH.length]);
-  const hairStyle = L[2] % 7, hat = L[9] % 3, glasses = L[11] % 3, beard = fem ? 0 : (L[12] % 3);
+  const PU = !!L.police, topStyle = PU ? 0 : L[4] % 5, topM = lam(PU ? 0xf3f3f3 : CLOTH[L[5] % CLOTH.length]);
+  const pantsStyle = PU ? 0 : L[6] % 3, pantsM = lam(PU ? 0x14161c : PANTSC[L[7] % PANTSC.length]);
+  const shoeM = lam(PU ? 0x111111 : CLOTH[L[8] % CLOTH.length]);
+  const hairStyle = L[2] % 7, hat = PU ? 0 : L[9] % 3, glasses = L[11] % 3, beard = fem ? 0 : (L[12] % 3);
   const hairC = hairStyle === 6 ? CLOTH[L[3] % CLOTH.length] : HAIRC[L[3] % HAIRC.length];
   const hairM = lam(hairC), dark = lam(0x1a1a1a), white = lam(0xffffff);
   const longS = topStyle === 1 || topStyle === 2 || topStyle === 3;
@@ -641,6 +686,11 @@ function buildAvatar(L){
   const torso = new THREE.Group(); torso.position.y = 0.05; hips.add(torso); j.torso = torso;
   const tr = fem ? 0.165 : 0.185, tb = fem ? 0.135 : 0.155;
   add(torso, cylUp(tr,tb,0.55,16), topM, 0,0,0, 1,1,0.62);
+  if (PU){
+    add(torso, cylUp(0.16, 0.158, 0.05, 16), lam(0x111111), 0,0.04,0, 1,1,0.62);
+    add(torso, boxG(0.04,0.045,0.01), lam(0xd4a017), 0.07,0.38,tr*0.62+0.006); add(torso, boxG(0.05,0.03,0.01), lam(0x1b3a8a), -0.07,0.4,tr*0.62+0.006);
+    for (const sd of [-1,1]) add(torso, boxG(0.1,0.02,0.06), lam(0xd4a017), sd*0.15,0.55,0);
+  }
   if (topStyle === 3){
     add(torso, boxG(0.012,0.52,0.01), lam(0x222222), 0,0.28,tr*0.62+0.004);
     const by = 0.37, br = tb + (tr - tb)*by/0.55 + 0.008;
@@ -696,6 +746,9 @@ function buildAvatar(L){
       add(head, sphG(0.03,10,8), hm, 0,0.135,0);
     }
   }
+  if (PU){ const cm = lam(0x15192b);
+    add(head, sphG(0.124,14,8,0,Math.PI*2,0,1.5), cm, 0,0.014,-0.004, 0.98,1.1,1.05); add(head, boxG(0.2,0.028,0.2), cm, 0,0.03,0.02);
+    add(head, boxG(0.17,0.012,0.08), lam(0x0a0a10), 0,0.042,0.13); add(head, boxG(0.035,0.035,0.01), lam(0xd4a017), 0,0.09,0.12); }
   if (glasses === 1){
     for (const s of [-1,1]) add(head, boxG(0.05,0.03,0.012), dark, s*0.036,0.012,0.108);
     add(head, boxG(0.02,0.006,0.008), dark, 0,0.018,0.108);
@@ -781,7 +834,8 @@ const CARTYPES = {
     cab:[[-1.7,1.1],[-1.65,2.0],[0.6,2.0],[1.1,1.1]], roof:[2.3,-0.55,2.0]}
 };
 const motoWheel = new THREE.CylinderGeometry(0.4,0.4,0.16,16); motoWheel.rotateZ(Math.PI/2);
-function makeMotoMesh(color){
+function makeMotoMesh(color){ return addShadow(makeMotoMeshBase(color), 0.55, 1.3); }
+function makeMotoMeshBaseOld(color){
   const g = new THREE.Group(), dk = lam(0x222222), wheels = [];
   for (const z of [-0.95, 0.95]){ const pv = new THREE.Group(); pv.position.set(0, 0.4, z); pv.add(new THREE.Mesh(motoWheel, lam(0x151515))); g.add(pv); wheels.push(pv); }
   const bx = (w,h,d,x,y,z,m,rx) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m); o.position.set(x,y,z); if (rx) o.rotation.x = rx; g.add(o); };
@@ -808,24 +862,178 @@ function profGeo(pts, w){
   const g = new THREE.ExtrudeGeometry(sh, {depth:w-0.1, bevelEnabled:true, bevelThickness:0.05, bevelSize:0.05, bevelSegments:1});
   g.translate(0,0,-(w-0.1)/2); g.rotateY(-Math.PI/2); return g;
 }
-/* ===== نمر العربيات ===== */
-const PLATE_LET = ['أ','ب','ج','د','ر','س','ص','ط','ع','ق','ك','ل','م','ن','هـ','و','ى'], plateMats = [];
+/* ===== نمر العربيات (شكل نمر مصر) ===== */
+const PLATE_LET = ['أ','ب','ج','د','ر','س','ص','ط','ع','ق','ك','ل','م','ن','هـ','و','ى'], plateMats = {private:[], taxi:[], police:[]};
+const PLATE_GOV = ['القاهرة','الجيزة','الجيزة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية','الغربية'];
+let PLATE_NEXT = 'private';
 function plateMat(){
-  if (plateMats.length < 20){
-    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
-    g.fillStyle = '#f3f0e4'; g.fillRect(0,0,256,128);
-    g.fillStyle = '#1a4f9c'; g.fillRect(0,0,256,38);
-    g.fillStyle = '#ffffff'; g.font = 'bold 28px Tahoma, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('مصر', 128, 21);
-    g.strokeStyle = '#222'; g.lineWidth = 7; g.strokeRect(3,3,250,122);
+  const kind = PLATE_NEXT, pool = plateMats[kind] || plateMats.private;
+  if (pool.length < 14){
+    const c = document.createElement('canvas'); c.width = 384; c.height = 128; const g = c.getContext('2d');
+    const bg = {private:'#1b4fb0', taxi:'#f2a000', police:'#f4f4f0'}[kind], fg = {private:'#ffffff', taxi:'#111111', police:'#0b2a6b'}[kind], lab = {private:'ملاكي', taxi:'أجرة', police:'شرطة'}[kind];
+    g.fillStyle = '#e9e9e9'; g.fillRect(0,0,384,128); g.fillStyle = bg; g.fillRect(6,6,372,116);
+    g.strokeStyle = kind === 'police' ? '#0b2a6b' : '#ffffff'; g.lineWidth = 3; g.strokeRect(11,11,362,106);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 26px Tahoma, Arial'; g.fillText(kind === 'police' ? 'وزارة الداخلية' : PLATE_GOV[Math.floor(Math.random()*PLATE_GOV.length)], 192, 30, 340);
     const L = () => PLATE_LET[Math.floor(Math.random()*PLATE_LET.length)];
-    const dg = String(1000 + Math.floor(Math.random()*9000)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-    g.fillStyle = '#111'; g.font = 'bold 50px Tahoma, Arial'; g.fillText(L() + ' ' + L() + ' ' + L() + '  ' + dg, 128, 84, 232);
-    plateMats.push(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+    const dg = String(100 + Math.floor(Math.random()*9900)).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+    g.font = 'bold 54px Tahoma, Arial'; g.fillText(L() + ' ' + L() + ' ' + L() + '  |  ' + dg, 192, 72, 350);
+    g.font = 'bold 20px Tahoma, Arial'; g.fillText(lab, 192, 106);
+    pool.push(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
   }
-  return plateMats[Math.floor(Math.random()*plateMats.length)];
+  return pool[Math.floor(Math.random()*pool.length)];
 }
-const plateGeo = new THREE.PlaneGeometry(0.56, 0.28);
-function makeCarMesh(color, type){
+const plateGeo = new THREE.PlaneGeometry(0.66, 0.22);
+
+/* ===== v2: عربيات وموتوسيكلات مدموجة (أسرع بكتير) + تفاصيل أكتر ===== */
+const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gs = new THREE.Vector3(1,1,1), _gc = new THREE.Color();
+class GeoBatch {
+  constructor(){ this.p = []; this.n = []; this.c = []; }
+  add(geo, col, x, y, z, rx, ry, rz){
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    _ge.set(rx || 0, ry || 0, rz || 0); _gq.setFromEuler(_ge); _gp.set(x || 0, y || 0, z || 0);
+    g.applyMatrix4(_gm.compose(_gp, _gq, _gs));
+    const pa = g.attributes.position.array, na = g.attributes.normal.array; _gc.setHex(col);
+    for (let i = 0; i < pa.length; i++){ this.p.push(pa[i]); this.n.push(na[i]); }
+    for (let i = 0; i < pa.length; i += 3) this.c.push(_gc.r, _gc.g, _gc.b);
+    g.dispose(); return this;
+  }
+  box(w, h, d, col, x, y, z, rx, ry, rz){ const g = new THREE.BoxGeometry(w, h, d); this.add(g, col, x, y, z, rx, ry, rz); g.dispose(); return this; }
+  cyl(r1, r2, h, seg, col, x, y, z, rx, ry, rz){ const g = new THREE.CylinderGeometry(r1, r2, h, seg); this.add(g, col, x, y, z, rx, ry, rz); g.dispose(); return this; }
+  build(){
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    return g;
+  }
+}
+const batchLit = new THREE.MeshLambertMaterial({vertexColors:true}), batchGlow = new THREE.MeshBasicMaterial({vertexColors:true});
+
+const wheelMergedCache = {};
+function wheelMerged(sx){
+  if (wheelMergedCache[sx]) return wheelMergedCache[sx];
+  const b = new GeoBatch();
+  b.add(wheelGeo, 0x151515);
+  b.add(rimGeo, 0xb8bcc2, sx*0.02, 0, 0);
+  b.cyl(0.07, 0.07, 0.31, 8, 0x5d6168, sx*0.01, 0, 0, 0, 0, Math.PI/2);
+  for (let k = 0; k < 5; k++) b.box(0.02, 0.4, 0.045, 0xd9dce0, sx*0.15, 0, 0, k*Math.PI/5, 0, 0);
+  return wheelMergedCache[sx] = b.build();
+}
+
+const carBatchCache = {};
+function carBatches(type, color){
+  const key = type + '|' + color; if (carBatchCache[key]) return carBatchCache[key];
+  const T = CARTYPES[type], W = T.W, CW = T.CW, hy = T.hy, L = new GeoBatch(), U = new GeoBatch();
+  const cg = carGeoCache[type] || (carGeoCache[type] = {body:profGeo(T.body, T.W), cab:profGeo(T.cab, T.CW)});
+  const dk = 0x222222, chrome = 0xc9ccd1;
+  L.add(cg.body, color); L.add(cg.cab, 0x1b2a38);
+  L.box(CW-0.1, 0.07, T.roof[0], color, 0, T.roof[2], T.roof[1]);
+  const cabTop = Math.max(...T.cab.map(q => q[1])), cabBase = Math.min(...T.cab.map(q => q[1]));
+  const rear = Math.min(...T.cab.map(q => q[0])) + 0.1, front = Math.max(...T.cab.map(q => q[0])) - 0.05, mid = (rear + front)/2;
+  for (const sx of [-1,1]){
+    L.box(0.5, 0.22, 0.05, 0x2a2d31, sx*(W/2-0.35), hy, T.fz-0.02);                 // إطار الفنار
+    U.box(0.42, 0.17, 0.08, 0xffffdd, sx*(W/2-0.35), hy, T.fz);                     // فنار
+    U.box(0.4, 0.16, 0.08, 0xcc1111, sx*(W/2-0.35), hy, -T.rz);                     // ستوب
+    U.box(0.14, 0.06, 0.05, 0xdddddd, sx*(W/2-0.75), hy-0.12, -T.rz);               // رجوع
+    U.box(0.17, 0.08, 0.05, 0xfff0b0, sx*(W/2-0.28), 0.44, T.fz+0.1);               // كشاف ضباب
+    L.box(0.16, 0.12, 0.1, color, sx*(CW/2+0.14), 1.1, T.mz);                       // مراية
+    L.box(0.05, 0.05, 0.12, dk, sx*(CW/2+0.05), 1.06, T.mz);
+    for (const sz of [-1,1]) L.box(0.03, 0.46, 0.86, 0x0e0e0e, sx*(W/2+0.005), 0.52, sz*T.wz);   // قوس الكاوتش
+    for (const zz of [front, mid, rear]) L.box(0.025, 0.5, 0.02, 0x1c1c1c, sx*(W/2+0.012), 0.66, zz); // فواصل الأبواب
+    L.box(0.03, 0.05, 0.18, chrome, sx*(W/2+0.02), 0.82, (front+mid)/2);            // مقابض
+    L.box(0.03, 0.05, 0.18, chrome, sx*(W/2+0.02), 0.82, (mid+rear)/2);
+    L.box(0.06, 0.1, (front-rear)+0.3, 0x1a1a1a, sx*(W/2-0.02), 0.4, (front+rear)/2);   // سيل جانبي
+    L.box(0.03, Math.max(0.2, cabTop-cabBase-0.1), 0.07, 0x111111, sx*(CW/2+0.01), (cabTop+cabBase)/2, mid); // عمود B
+    if (type === 'jeep' || type === 'micro') L.box(0.05, 0.05, T.roof[0]-0.2, dk, sx*(CW/2-0.15), T.roof[2]+0.06, T.roof[1]);   // سقف رفوف
+  }
+  L.box(0.8, 0.16, 0.06, dk, 0, hy-0.08, T.fz+0.01);                                // شبك
+  L.box(0.86, 0.035, 0.06, chrome, 0, hy+0.02, T.fz+0.012); L.box(0.86, 0.035, 0.06, chrome, 0, hy-0.17, T.fz+0.012);
+  L.box(W+0.02, 0.16, 0.14, 0x3a3a3a, 0, 0.45, T.fz); L.box(W+0.02, 0.16, 0.14, 0x3a3a3a, 0, 0.45, -T.rz);
+  L.box(W-0.3, 0.04, 0.22, 0x111111, 0, 0.32, T.fz);                                 // سبليتر
+  L.box(W-0.2, 0.1, T.fz+T.rz-0.4, 0x111111, 0, 0.3, (T.fz-T.rz)/2);                // قاع
+  U.add(new THREE.CircleGeometry(0.055, 12), 0xe8e8ee, 0, hy-0.08, T.fz+0.045);      // شعار
+  U.box(Math.max(0.3, W-1.2), 0.045, 0.05, 0x8a0f0f, 0, hy+0.02, -T.rz-0.01);        // شريط الفرامل
+  L.cyl(0.04, 0.04, 0.14, 8, 0x777b80, W/2-0.45, 0.3, -T.rz-0.12, Math.PI/2, 0, 0);  // شكمان
+  L.cyl(0.012, 0.012, 0.45, 4, dk, -(CW/2-0.2), T.roof[2]+0.25, T.roof[1]-T.roof[0]/2+0.25);   // أنتينا
+  if (type === 'sport'){ L.box(W-0.3, 0.05, 0.32, color, 0, 1.02, -T.rz+0.3); for (const sx of [-1,1]) L.box(0.05, 0.14, 0.08, dk, sx*(W/2-0.4), 0.94, -T.rz+0.3); }
+  if (type === 'hatch'){ L.box(CW-0.3, 0.04, 0.2, color, 0, T.roof[2]+0.06, T.roof[1]-T.roof[0]/2-0.05); }
+  return carBatchCache[key] = {lit:L.build(), glow:U.build()};
+}
+function makeCarMeshBaseNew(color, type){
+  type = CARTYPES[type] ? type : 'sedan';
+  const T = CARTYPES[type], g = new THREE.Group(), cb = carBatches(type, color), pm = plateMat();
+  g.add(new THREE.Mesh(cb.lit, batchLit)); g.add(new THREE.Mesh(cb.glow, batchGlow));
+  for (const sz of [1,-1]){ const pl = new THREE.Mesh(plateGeo, pm); pl.position.set(0, 0.52, sz*(sz>0 ? T.fz+0.085 : T.rz+0.085)); if (sz < 0) pl.rotation.y = Math.PI; g.add(pl); }
+  const wheels = [];
+  for (const sx of [-1,1]) for (const sz of [-1,1]){
+    const pivot = new THREE.Group(); pivot.position.set(sx*(T.W/2-0.05), 0.36, sz*T.wz);
+    pivot.add(new THREE.Mesh(wheelMerged(sx), batchLit)); g.add(pivot); wheels.push(pivot);
+  }
+  g.userData.wheels = wheels; g.userData.T = T;
+  return g;
+}
+function makeCarMeshBase(color, type){
+  try { return makeCarMeshBaseNew(color, type); }
+  catch (e) { console.warn('car v2 fallback', e); return makeCarMeshBaseOld(color, type); }
+}
+
+const motoBatchCache = {}; let motoWheelMergedGeo = null;
+function motoWheelMerged(){
+  if (motoWheelMergedGeo) return motoWheelMergedGeo;
+  const b = new GeoBatch();
+  b.add(motoWheel, 0x151515);
+  b.cyl(0.27, 0.27, 0.18, 12, 0xb8bcc2, 0, 0, 0, 0, 0, Math.PI/2);
+  b.cyl(0.2, 0.2, 0.2, 10, 0x3a3d42, 0, 0, 0, 0, 0, Math.PI/2);
+  b.cyl(0.17, 0.17, 0.02, 12, 0x7d8188, 0.1, 0, 0, 0, 0, Math.PI/2);
+  for (let k = 0; k < 4; k++) b.box(0.03, 0.5, 0.03, 0xd0d3d8, 0.09, 0, 0, k*Math.PI/4, 0, 0);
+  return motoWheelMergedGeo = b.build();
+}
+function motoBatches(color){
+  if (motoBatchCache[color]) return motoBatchCache[color];
+  const L = new GeoBatch(), U = new GeoBatch(), dk = 0x222222, steel = 0x9a9ea5;
+  L.box(0.22, 0.3, 1.3, dk, 0, 0.65, 0);                                    // هيكل
+  L.box(0.28, 0.32, 0.42, 0x3a3d42, 0, 0.52, 0.05);                          // موتور
+  L.box(0.3, 0.1, 0.8, 0x111111, 0, 0.9, -0.35);                             // كرسي
+  const tk = new THREE.SphereGeometry(1, 12, 8); tk.scale(0.18, 0.16, 0.36); L.add(tk, color, 0, 1.04, 0.3); tk.dispose();   // تنك
+  L.box(0.32, 0.22, 0.5, color, 0, 0.74, -0.3);                              // جنب
+  L.box(0.24, 0.1, 0.55, color, 0, 0.99, -0.9, -0.18, 0, 0);                 // ديل
+  L.box(0.16, 0.04, 0.7, color, 0, 0.87, 1.0);                               // رفرف قدام
+  L.box(0.16, 0.04, 0.6, color, 0, 0.84, -1.0);                              // رفرف ورا
+  for (const sx of [-1,1]){
+    L.box(0.05, 0.8, 0.05, steel, sx*0.11, 0.78, 0.83, -0.3, 0, 0);           // شوكة
+    L.box(0.04, 0.4, 0.04, 0xc9a227, sx*0.14, 0.62, -0.72, 0.3, 0, 0);        // مساعد
+    L.box(0.02, 0.18, 0.02, dk, sx*0.36, 1.27, 0.7);                          // مراية
+    L.box(0.1, 0.07, 0.02, 0x88aacc, sx*0.37, 1.37, 0.7);
+    L.box(0.12, 0.05, 0.05, dk, sx*0.42, 1.18, 0.72);                         // قبضة
+  }
+  L.box(0.85, 0.05, 0.05, dk, 0, 1.18, 0.72);                                // دركسيون
+  L.box(0.14, 0.08, 0.06, 0x111111, 0, 1.23, 0.62);                          // عدّاد
+  L.cyl(0.13, 0.13, 0.12, 12, dk, 0, 1.06, 0.88, Math.PI/2, 0, 0);           // إطار الفنار
+  U.cyl(0.1, 0.1, 0.08, 12, 0xffffdd, 0, 1.06, 0.95, Math.PI/2, 0, 0);        // فنار
+  U.box(0.2, 0.1, 0.06, 0xcc1111, 0, 0.99, -1.18);                           // ستوب
+  L.box(0.28, 0.14, 0.02, 0xf0f0f0, 0, 0.82, -1.22);                         // نمرة
+  L.cyl(0.05, 0.07, 0.9, 8, 0x8d9298, -0.22, 0.45, -0.5, Math.PI/2, 0, 0);    // شكمان
+  L.cyl(0.07, 0.07, 0.08, 8, 0x333333, -0.22, 0.45, -0.97, Math.PI/2, 0, 0);
+  return motoBatchCache[color] = {lit:L.build(), glow:U.build()};
+}
+function makeMotoMeshBaseNew(color){
+  const g = new THREE.Group(), mb = motoBatches(color), wheels = [];
+  g.add(new THREE.Mesh(mb.lit, batchLit)); g.add(new THREE.Mesh(mb.glow, batchGlow));
+  for (const z of [-0.95, 0.95]){ const pv = new THREE.Group(); pv.position.set(0, 0.4, z); pv.add(new THREE.Mesh(motoWheelMerged(), batchLit)); g.add(pv); wheels.push(pv); }
+  const rider = buildAvatar(myLook), j = rider.userData.j;
+  rider.position.set(0, 0.03, -0.3);
+  j.legL.rotation.x = j.legR.rotation.x = -1.25; j.kneeL.rotation.x = j.kneeR.rotation.x = 1.35;
+  j.armL.rotation.x = j.armR.rotation.x = -1.15; j.elbowL.rotation.x = j.elbowR.rotation.x = -0.35; j.torso.rotation.x = 0.35;
+  g.add(rider); g.userData.rider = rider; g.userData.wheels = wheels;
+  return g;
+}
+function makeMotoMeshBase(color){
+  try { return makeMotoMeshBaseNew(color); }
+  catch (e) { console.warn('moto v2 fallback', e); return makeMotoMeshBaseOld(color); }
+}
+function makeCarMesh(color, type){ return addShadow(makeCarMeshBase(color, type), 1.2, 2.5); }
+function makeCarMeshBaseOld(color, type){
   type = CARTYPES[type] ? type : 'sedan';
   const T = CARTYPES[type], g = new THREE.Group();
   const cg = carGeoCache[type] || (carGeoCache[type] = {body:profGeo(T.body,T.W), cab:profGeo(T.cab,T.CW)});
@@ -873,10 +1081,22 @@ class Car {
 }
 
 /* ================= World constants ================= */
-const PITCH = 88, ROAD_W = 18, BLOCK = 70, I0 = -12, I1 = 6, J0 = -10, J1 = 12;
-const roadX = [], roadZ = [];
-for (let k=I0-1; k<=I1; k++) roadX.push((k+0.5)*PITCH);
+const PITCH = 88, ROAD_W = 18, BLOCK = 70, J0 = -10, J1 = 12;
+/* ===== خريطة العالم: الجيزة ← (5 كم) ← الشيخ زايد ← (5 كم) ← 6 أكتوبر ← (5 كم) ← مطار سفنكس =====
+   عدّل GAP_COLS لو عايز مسافة تانية (كل عمود = 88 متر، 57 عمود ≈ 5 كم) */
+const GAP_COLS = 57, CITY_COLS = 8, MAIN_I0 = -5, I1 = 6;
+const SZ_I1 = MAIN_I0 - 1 - GAP_COLS, SZ_I0 = SZ_I1 - CITY_COLS + 1;
+const OC_I1 = SZ_I0 - 1 - GAP_COLS, OC_I0 = OC_I1 - CITY_COLS + 1;
+const I0 = OC_I0;
+const AIR_GAP = 5000;   // مسافة المطار عن آخر مدينة (متر)
+const roadX = [], roadZ = [], SEGS = [];
+for (const s of [[OC_I0, OC_I1, 'oct'], [SZ_I0, SZ_I1, 'sz'], [MAIN_I0, I1, 'main']]){
+  const rx = []; for (let k = s[0]-1; k <= s[1]; k++){ rx.push((k+0.5)*PITCH); roadX.push((k+0.5)*PITCH); }
+  SEGS.push({id:s[2], i0:s[0], i1:s[1], rx:rx, x0:rx[0]-9, x1:rx[rx.length-1]+9});
+}
 for (let k=J0-1; k<=J1; k++) roadZ.push((k+0.5)*PITCH);
+function segOf(x){ for (const s of SEGS) if (x >= s.x0 && x <= s.x1) return s; return null; }
+function segNear(x){ let b = SEGS[0], bd = 1e12; for (const s of SEGS){ const d = x < s.x0 ? s.x0 - x : x > s.x1 ? x - s.x1 : 0; if (d < bd){ bd = d; b = s; } } return b; }
 const MIN_X = roadX[0]-9, MAX_X = roadX[roadX.length-1]+9, MIN_Z = roadZ[0]-9, MAX_Z = roadZ[roadZ.length-1]+9;
 const INT = {x:4000, z:0};
 
@@ -931,7 +1151,23 @@ function clampWorld(o, isCar){
   if (gameMode === 'desert'){ const dx = o.x - DES.x, dz = o.z - DES.z, d = Math.hypot(dx, dz); if (d > DES.R){ o.x = DES.x + dx/d*DES.R; o.z = DES.z + dz/d*DES.R; return true; } return false; }
   let hit = false;
   if (o.x > MAX_X - 2){ o.x = MAX_X - 2; hit = true; }
-  if (o.x < MIN_X + 2){ o.x = MIN_X + 2; hit = true; }
+  for (let k = 0; k < SEGS.length - 1; k++){            // الصحرا بين المدن: الطريق السريع بس
+    const g0 = SEGS[k].x1, g1 = SEGS[k+1].x0;
+    if (o.x > g0 + 2 && o.x < g1 - 2){
+      if (Math.abs(o.z - AIR.rc) >= 12.5){ o.x = (o.x - g0 < g1 - o.x) ? g0 + 2 : g1 - 2; return true; }
+      const zc = clamp(o.z, AIR.rc - 12.5, AIR.rc + 12.5); if (zc !== o.z){ o.z = zc; hit = true; }
+      return hit;
+    }
+  }
+  if (o.x < MIN_X + 2){
+    if (Math.abs(o.z - AIR.rc) < 12.5 || o.x < MIN_X - 30){
+      if (o.x < AIR.x - 420){ o.x = AIR.x - 420; hit = true; }
+      const zl = o.x > AIR.x + 330 ? 12.5 : 300, zc = clamp(o.z, AIR.rc - zl, AIR.rc + zl);
+      if (zc !== o.z){ o.z = zc; hit = true; }
+      return hit;
+    }
+    o.x = MIN_X + 2; hit = true;
+  }
   if (o.z > MAX_Z - 2){ o.z = MAX_Z - 2; hit = true; }
   if (o.z < MIN_Z + 2){ o.z = MIN_Z + 2; hit = true; }
   return hit;
@@ -954,11 +1190,12 @@ function zoneOf(i, j){
   if (i===-1 && j===7) return 'gem';
   if (i===4 && j===2) return 'university';
   if (i===4 && j===3) return 'zoo';
-  if (i===-6 && j===0) return 'mall';
+  if (i===OC_I1-2 && j===0) return 'mall';
   if (i===3 && j===2) return 'gizasq';
   if (i===0 && j===-2) return 'lebanon';
   if (j>=6 && i>=-5 && i<=-3) return 'desert';
-  if (i<=-5) return 'newcity';
+  if ((i >= SZ_I0 && i <= SZ_I1) || (i >= OC_I0 && i <= OC_I1)) return 'newcity';
+  if (i < MAIN_I0) return 'gap';
   if (i===6) return 'corniche';
   if (j<=-4 && i>=0) return 'imbaba';
   if (j<=-2 && i<0 && i>=-4) return 'imbaba';
@@ -982,6 +1219,8 @@ const ZNAME = {imbaba:'إمبابة', mohandeseen:'المهندسين', agouza:'
 function nearestIdx(arr, v){ let b = 0; for (let k=1; k<arr.length; k++) if (Math.abs(arr[k]-v) < Math.abs(arr[b]-v)) b = k; return b; }
 function districtAt(x, z){
   if (inInt) return '';
+  for (let k = 0; k < SEGS.length - 1; k++) if (x > SEGS[k].x1 && x < SEGS[k+1].x0) return k === 0 ? 'طريق أكتوبر ↔ الشيخ زايد' : 'طريق الشيخ زايد ↔ الجيزة';
+  if (x < MIN_X - 40) return x < AIR.x + 330 ? 'مطار سفنكس الدولي ✈️' : 'طريق المطار';
   const bx = roadX[nearestIdx(roadX, x)], bz = roadZ[nearestIdx(roadZ, z)];
   if (Math.abs(x-bx) < 9 && Math.abs(bx+44) < 1 && z > 200) return 'شارع الهرم';
   if (Math.abs(z-bz) < 9 && Math.abs(bz-308) < 1 && x < 0) return 'شارع فيصل';
@@ -989,7 +1228,8 @@ function districtAt(x, z){
   if (Math.abs(z-bz) < 9 && Math.abs(bz+132) < 1 && x > 0 && x < 340) return 'شارع جامعة الدول العربية';
   if (Math.abs(x-bx) < 9 && bx > 560) return 'كورنيش النيل';
   const i = clamp(Math.round(x/PITCH), I0, I1), j = clamp(Math.round(z/PITCH), J0, J1);
-  return ZNAME[zoneGrid[i+','+j]] || 'الجيزة';
+  const zn = zoneGrid[i+','+j]; if (zn === 'newcity') return x < SEGS[1].x0 ? '6 أكتوبر' : 'الشيخ زايد';
+  return ZNAME[zn] || 'الجيزة';
 }
 
 /* ================= المحلات والبنوك (أسماء حقيقية — الأسعار والأماكن تقريبية للّعبة) ================= */
@@ -1053,8 +1293,9 @@ const shopAt = {}, doors = [];
 })();
 
 /* ================= Ground, Nile, roads ================= */
-const desert = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), lam(0xb09460));
-desert.rotation.x = -Math.PI/2; desert.position.set(MAX_X + 6 - 2000, 0, 80); scene.add(desert);
+const DES_W = (MAX_X + 6) - (MIN_X - 7500);
+const desert = new THREE.Mesh(new THREE.PlaneGeometry(DES_W, 4000), lam(0xb09460));
+desert.rotation.x = -Math.PI/2; desert.position.set(((MAX_X + 6) + (MIN_X - 7500))/2, 0, 80); scene.add(desert);
 
 function waterCanvas(){
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -1091,11 +1332,15 @@ for (const rc of roadX){
   const lv = new THREE.Mesh(new THREE.PlaneGeometry(0.5, LEN_Z), dashV);
   lv.rotation.x = -Math.PI/2; lv.position.set(rc, 0.05, MID_Z); scene.add(lv);
 }
-for (const rc of roadZ){
-  const h = new THREE.Mesh(new THREE.PlaneGeometry(LEN_X, ROAD_W), roadMat);
-  h.rotation.x = -Math.PI/2; h.position.set(MID_X, 0.03, rc); scene.add(h);
-  const lh = new THREE.Mesh(new THREE.PlaneGeometry(LEN_X, 0.5), dashH);
-  lh.rotation.x = -Math.PI/2; lh.position.set(MID_X, 0.05, rc); scene.add(lh);
+for (const sg of SEGS){
+  const sl = sg.x1 - sg.x0, sm = (sg.x1 + sg.x0)/2;
+  const dsh = new THREE.MeshBasicMaterial({map:dashTex(true, sl/8), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
+  for (const rc of roadZ){
+    const h = new THREE.Mesh(new THREE.PlaneGeometry(sl, ROAD_W), roadMat);
+    h.rotation.x = -Math.PI/2; h.position.set(sm, 0.03, rc); scene.add(h);
+    const lh = new THREE.Mesh(new THREE.PlaneGeometry(sl, 0.5), dsh);
+    lh.rotation.x = -Math.PI/2; lh.position.set(sm, 0.05, rc); scene.add(lh);
+  }
 }
 
 /* ================= City generation ================= */
@@ -1198,8 +1443,15 @@ function placeShop(x, z, sz, shop){
   mk.position.set(dx, h + 3.5, dz); scene.add(mk); shopMarkers.push(mk);
   shop.door = {x:dx, z:dz, sz}; shop.cx = x; shop.cz = z; doors.push(shop);
 }
+function stnSlot(key){
+  const p = key.split(','), i = +p[0], j = +p[1], zn = zoneGrid[key];
+  if ((i*5 + j*3) % 9 !== 0 || ((i + j) & 1) || !STY[zn] || zn === 'haram' || Math.hypot(i + 3, j - 7) < 2.6) return -1;
+  if (shopAt[key]) return -1;                         // مفيش بنزينة في بلوك فيه محل أو بنك
+  return Math.abs(i*7 + j*3) % 4;                     // ركن البنزينة جوه البلوك (البلوك كله بتاعها)
+}
 function eachCorner(cx, cz, key, fn){
   const sa = shopAt[key];
+  if (stnSlot(key) >= 0) return;                      // بلوك البنزينة: من غير أي عمارات حواليها
   CORNERS.forEach((o, idx) => {
     if (sa && sa.slot === idx) placeShop(cx+o[0], cz+o[1], o[1] > 0 ? 1 : -1, sa.shop);
     else fn(cx+o[0], cz+o[1], idx);
@@ -1256,7 +1508,8 @@ function genCorners(zone, cx, cz, key){
   eachCorner(cx, cz, key, (x, z, idx) => {
     if (st.villa){
       const w = sr(12,15), d = sr(11,13), h = sr(6,10), VR = mulberry32(Math.floor(x*3)*31 + Math.floor(z*3)*17 + 5);
-      if (Math.round(cx/PITCH) >= -8 && VR() < 0.35){
+      const sgv = segOf(cx);
+      if (sgv && Math.round(cx/PITCH) - sgv.i0 >= CITY_COLS/2 && VR() < 0.35){
         const H = 30 + VR()*40, tint = [0x7aa7c4,0x6c97b5,0x8fb5c9,0x7f9fb0][Math.floor(VR()*4)];
         solid(bGlass, x, 0, z, 18, H, 18, tint, GLASS_TILE); bPlain.box(x, 0, z, 22, 4, 22, 0x7a8088); bPlain.box(x, H, z, 10, 2.4, 10, 0x8a9099); bPlain.box(x, H + 2.4, z, 0.3, 7, 0.3, 0xc0c0c0);
         return;
@@ -1433,11 +1686,21 @@ function developNewCity(cx, cz, i, j){
 const lamps = [];
 for (let i=I0; i<=I1; i++) for (let j=J0; j<=J1; j++){
   const cx = i*PITCH, cz = j*PITCH, key = i+','+j, z = zoneGrid[key];
+  if (z === 'gap') continue;
   bPlain.box(cx, 0, cz, BLOCK, 0.12, BLOCK, slabCol[z] || 0xb9b4a8);
   if (z !== 'desert' && z !== 'khufu' && z !== 'khafre' && z !== 'menkaure')
     for (const w of [[cx-35.2,cz,0.4,72],[cx+35.2,cz,0.4,72],[cx,cz-35.2,72,0.4],[cx,cz+35.2,72,0.4]]) addAABB(w[0]-w[2]/2, w[0]+w[2]/2, w[1]-w[3]/2, w[1]+w[3]/2).veh = true;   // سور للعربيات بس
   if (STY[z]) genCorners(z, cx, cz, key);
-  if (z === 'newcity') developNewCity(cx, cz, i, j);
+  const stSl = stnSlot(key);
+  if (stSl >= 0){   // البلوك كله للبنزينة: ساحة أسفلت + رصيف + شجر، ومفيش عمارات لازقة فيها
+    const o = CORNERS[stSl], ox = o[0] > 0 ? 1 : -1, oz = o[1] > 0 ? 1 : -1;
+    bPlain.box(cx, 0.12, cz, 66, 0.05, 66, 0x6b6e75);
+    for (const sd of [-1,1]){ bPlain.box(cx, 0.12, cz + sd*33.4, 67, 0.3, 0.8, 0xc9c5b8); bPlain.box(cx + sd*33.4, 0.12, cz, 0.8, 0.3, 67, 0xc9c5b8); }
+    for (const q of [[-ox*22, -oz*22], [-ox*22, oz*8], [ox*8, -oz*24], [-ox*6, -oz*28]]){
+      bPlain.box(cx+q[0], 0.17, cz+q[1], 5, 0.4, 5, 0x5f8f4a); trees.push([cx+q[0], cz+q[1], 1.1, Math.abs(i*3 + j) % 3]);
+    }
+  }
+  if (z === 'newcity' && stSl < 0) developNewCity(cx, cz, i, j);
   else if (z === 'khufu') pyramid(cx, cz, 62, 44);
   else if (z === 'khafre') pyramid(cx, cz, 56, 40);
   else if (z === 'menkaure') pyramid(cx, cz, 36, 24);
@@ -1501,7 +1764,7 @@ addMosque(1*PITCH, 4*PITCH);
 (function(){
   let n = 0;
   for (let i=I0; i<=I1; i++) for (let j=J0; j<=J1; j++){
-    const zn = zoneGrid[i+','+j]; if (['desert','khufu','khafre','menkaure','gem','sphinx'].indexOf(zn) >= 0 || SR() < 0.65) continue;
+    const zn = zoneGrid[i+','+j]; if (zn === 'gap' || ['desert','khufu','khafre','menkaure','gem','sphinx'].indexOf(zn) >= 0 || SR() < 0.65) continue;
     const cx = i*PITCH, cz = j*PITCH, side = Math.floor(SR()*4), ad = ADS_B[n++ % ADS_B.length], u = sr(-22,22);
     const x = side === 0 ? cx+34.4 : side === 1 ? cx-34.4 : cx+u, z2 = side === 2 ? cz+34.4 : side === 3 ? cz-34.4 : cz+u, ry = [Math.PI/2, -Math.PI/2, 0, Math.PI][side];
     bPlain.box(x, 0.12, z2, 0.5, 8, 0.5, 0x555555);
@@ -1519,13 +1782,111 @@ for (let k=0; k<7; k++){
   bPlain.pyramid(bx, 1, bz, 0.4, 7, 6, 0xffffff);
 }
 
+
+/* ===== مطار سفنكس الدولي (على بعد ~4 كم غرب المدينة) ===== */
+const AIR = {rc: roadZ.reduce((a, b) => Math.abs(b - 44) < Math.abs(a - 44) ? b : a), x: MIN_X - AIR_GAP};
+AIR.land = {name:'مطار سفنكس الدولي ✈️', x:AIR.x + 212, z:AIR.rc + 30, axis:'x', rc:AIR.rc};
+AIR.fuel = {x:AIR.x + 300, z:AIR.rc + 55};
+(function(){
+  const R = mulberry32(9090), ax = AIR.x, az = AIR.rc, XE = MIN_X + 5, XW = ax + 300, len = XE - XW, cxr = (XE + XW)/2;
+  const plane = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); scene.add(m); return m; };
+  plane(new THREE.PlaneGeometry(len + 60, 1400).rotateX(-Math.PI/2), lam(0xd9c28f), cxr, 0.01, az);
+  plane(new THREE.PlaneGeometry(1700, 1700).rotateX(-Math.PI/2), lam(0xd9c28f), ax - 150, 0.012, az);
+  plane(new THREE.PlaneGeometry(len, 20).rotateX(-Math.PI/2), lam(0x3a3b3f), cxr, 0.04, az);
+  plane(new THREE.PlaneGeometry(len, 0.25).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:dashTex(true, len/8), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}), cxr, 0.06, az);
+  for (const sd of [-1,1]) bPlain.box(cxr, 0.05, az + sd*9.6, len, 0.04, 0.2, 0xffffff);
+  for (let x = XW + 30; x < XE; x += 50) for (const sd of [-1,1]){ bPlain.box(x, 0, az + sd*11, 0.2, 8, 0.2, 0x555a60); bGlow.box(x, 8, az + sd*10.2, 0.5, 0.2, 1.4, 0xfff1b0); }
+  for (let k = 0; k < 10; k++){
+    const x = MIN_X - 200 - k*500, km = Math.max(1, Math.round((x - ax)/1000));
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({map:signTexture('مطار سفنكس · ' + km + ' كم', 0x0b6e3c, '#ffffff', '✈️')})); sg.position.set(x, 6, az + 12.5); sg.rotation.y = Math.PI/2; scene.add(sg);
+    bPlain.box(x, 0, az + 12.5, 0.3, 5.2, 0.3, 0x555a60);
+  }
+  for (let x = XW + 40; x < XE; x += 380) for (let k = 0; k < 3; k++) palms.push([x + R()*60, az + (R() < 0.5 ? -1 : 1)*(18 + R()*30), 0.9 + R()*0.3]);
+  // ساحة المدخل + الدوران وأبو الهول
+  bPlain.box(ax + 250, 0.05, az, 140, 0.1, 240, 0xc7c3b8);
+  plane(new THREE.CylinderGeometry(27, 27, 0.12, 40), lam(0x3a3b3f), ax + 260, 0.1, az); plane(new THREE.CylinderGeometry(13, 13, 0.4, 32), lam(0x7fae5d), ax + 260, 0.25, az);
+  bPlain.box(ax + 260, 0.3, az, 24, 1.2, 12, 0xcfc7b0);
+  bPlain.box(ax + 257, 1.5, az, 14, 4.2, 6, 0xd9c28f); bPlain.box(ax + 252, 5.7, az, 5, 2, 5.4, 0xd9c28f);
+  bPlain.box(ax + 265, 5.7, az, 5.6, 6.4, 5.6, 0xc9a85c); bPlain.box(ax + 268, 6.4, az, 1.4, 4.2, 3, 0xdcc794); bPlain.box(ax + 266, 12.1, az, 4.6, 0.6, 6.2, 0xc9a85c);
+  for (const sd of [-1,1]) bPlain.box(ax + 266, 1.5, az + sd*1.9, 7, 1.2, 1.4, 0xd9c28f);
+  addAABB(ax + 246, ax + 272, az - 7, az + 7);
+  // المبنى والكانوبي
+  solid(bGlass, ax + 175, 0, az, 36, 20, 210, 0x7aa7c4, GLASS_TILE); bPlain.box(ax + 175, 20, az, 40, 1.2, 214, 0x8a9099);
+  bPlain.box(ax + 200, 6, az, 16, 0.6, 200, 0xdfe3e8); for (let k = -4; k <= 4; k++) bPlain.box(ax + 207, 0, az + k*24, 0.8, 6, 0.8, 0x8a9099);
+  bGlow.box(ax + 193.3, 0.5, az, 0.4, 5, 30, 0xfff1b0);
+  const ts = new THREE.Mesh(new THREE.PlaneGeometry(64, 7), new THREE.MeshBasicMaterial({map:signTexture('مطار سفنكس الدولي', 0x0b3d6e, '#ffffff', '✈️')})); ts.position.set(ax + 193.4, 16.5, az); ts.rotation.y = Math.PI/2; scene.add(ts);
+  // برج المراقبة
+  solid(bPlain, ax + 120, 0, az + 150, 7, 38, 7, 0xdfe3e8); solid(bGlass, ax + 120, 38, az + 150, 14, 7, 14, 0x6c97b5, GLASS_TILE);
+  bPlain.box(ax + 120, 45, az + 150, 16, 1, 16, 0x555a60); bPlain.box(ax + 120, 46, az + 150, 0.4, 12, 0.4, 0xcccccc); bGlow.box(ax + 120, 58, az + 150, 0.8, 0.8, 0.8, 0xff3030);
+  // ساحة الطيارات
+  bPlain.box(ax + 30, 0.04, az, 260, 0.08, 300, 0xb5b5ae); bPlain.box(ax - 153, 0.05, az, 100, 0.08, 30, 0x6a6a6e);
+  const acc = [0x00796b, 0x1565c0, 0xc62828, 0x6a1b9a];
+  [-100, -33, 34, 101].forEach((dz, i) => {
+    const px = ax + 108, pz = az + dz, ac = acc[i];
+    bPlain.box(px, 1.2, pz, 38, 4.4, 4.2, 0xf2f4f7); bPlain.box(px + 21, 1.8, pz, 5, 3.4, 3.2, 0xf2f4f7); bGlow.box(px + 23.2, 3.1, pz, 1.2, 1.1, 3.0, 0x2a3b52);
+    bPlain.box(px + 2, 2.2, pz, 8, 0.5, 36, 0xdfe3e8); for (const sd of [-1,1]) bPlain.box(px + 4, 0.6, pz + sd*8, 5, 1.8, 2, 0xbfc5cc);
+    bPlain.box(px - 17, 5.6, pz, 4.5, 8, 0.7, ac); bPlain.box(px - 17.5, 5.8, pz, 4, 0.4, 12, 0xdfe3e8);
+    bPlain.box(px, 2.8, pz, 38.2, 0.6, 4.3, ac); bGlow.box(px, 4.3, pz, 30, 0.5, 4.3, 0x6b8fb0);
+    addAABB(px - 20, px + 24, pz - 18, pz + 18);
+  });
+  solid(bPlain, ax - 20, 0, az + 135, 60, 14, 40, 0x9aa0a6); bPlain.box(ax - 20, 14, az + 135, 62, 0.8, 42, 0x6d7279); bGlow.box(ax - 20, 0.5, az + 114.8, 30, 8, 0.2, 0xfff1b0);
+  solid(bPlain, ax - 20, 0, az - 135, 60, 14, 40, 0x9aa0a6); bPlain.box(ax - 20, 14, az - 135, 62, 0.8, 42, 0x6d7279);
+  // المدرج
+  const rx = ax - 230;
+  bPlain.box(rx, 0.04, az, 45, 0.08, 1500, 0x2b2b30);
+  plane(new THREE.PlaneGeometry(0.8, 1500).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:dashTex(false, 50), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}), rx, 0.1, az);
+  for (const sd of [-1,1]){ bPlain.box(rx + sd*21.5, 0.08, az, 0.5, 0.02, 1500, 0xffffff); for (let z = -740; z <= 740; z += 60) bGlow.box(rx + sd*22.8, 0.1, az + z, 0.6, 0.3, 0.6, sd > 0 ? 0x55ff88 : 0xff5555); }
+  for (const e of [-1,1]) for (let k = 0; k < 10; k++) bPlain.box(rx - 18 + k*4, 0.09, az + e*735, 1.6, 0.02, 18, 0xffffff);
+  // موقف العربيات
+  const cc = [0xf2f2f2,0x111111,0x1f3a5f,0x8b1a1a,0x7a7d82,0xc9ccd1,0x2e5d3a];
+  for (let c = 0; c < 6; c++) for (let r = 0; r < 5; r++){ const x = ax + 215 + c*14, z = az + 135 + r*9; bPlain.box(x, 0.3, z, 4.4, 1.1, 1.9, cc[Math.floor(R()*cc.length)]); bPlain.box(x - 0.3, 1.4, z, 2.4, 0.8, 1.7, 0x24323f); }
+  for (let k = 0; k < 10; k++){ palms.push([ax + 215 + k*9, az - 70 + R()*10, 1]); palms.push([ax + 215 + k*9, az + 70 - R()*10, 1]); }
+  // بنزينة المطار
+  bPlain.box(ax + 300, 0, az + 55, 10, 4, 6, 0xe8e8ee); bPlain.box(ax + 300, 5, az + 55, 16, 0.8, 12, 0x0d2a8a);
+  for (const sx of [-6, 6]) for (const sz of [-4.5, 4.5]) bPlain.box(ax + 300 + sx, 0, az + 55 + sz, 0.5, 5, 0.5, 0xe8e8ee);
+  const fs = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.4), new THREE.MeshBasicMaterial({map:signTexture('بنزينة المطار', 0x0d2a8a, '#ffffff', '⛽')})); fs.position.set(ax + 308.1, 5.4, az + 55); fs.rotation.y = Math.PI/2; scene.add(fs);
+  const FX0 = ax - 420, FX1 = ax + 330, FZ = 300;
+  for (const sd of [-1,1]) bPlain.box((FX0 + FX1)/2, 0, az + sd*FZ, FX1 - FX0, 2.4, 0.15, 0x777c82);
+  bPlain.box(FX0, 0, az, 0.15, 2.4, FZ*2, 0x777c82);
+  for (const sd of [-1,1]){ bPlain.box(FX1, 0, az + sd*(14 + (FZ - 14)/2), 0.15, 2.4, FZ - 14, 0x777c82); bPlain.box(FX1, 0, az + sd*14, 1.4, 7, 1.4, 0x0b3d6e); }
+  bPlain.box(FX1, 7, az, 1.8, 1.4, 30, 0x0b3d6e); solid(bPlain, FX1 + 6, 0, az + 17, 4, 3.2, 4, 0xe8e8ee); bGlow.box(FX1 + 6, 3.2, az + 17, 4.4, 0.3, 4.4, 0xfff1b0);
+  const gs = new THREE.Mesh(new THREE.PlaneGeometry(28, 1.2), new THREE.MeshBasicMaterial({map:signTexture('مطار سفنكس الدولي · البوابة الرئيسية', 0x0b3d6e, '#ffffff', '✈️')})); gs.position.set(FX1 + 1.0, 7.7, az); gs.rotation.y = Math.PI/2; scene.add(gs);
+})();
+
+/* ===== الطرق السريعة بين المدن (حوالي 5 كم) ===== */
+(function(){
+  const az = AIR.rc, R = mulberry32(5150), nm = {oct:'6 أكتوبر', sz:'الشيخ زايد', main:'الجيزة'};
+  for (let k = 0; k < SEGS.length - 1; k++){
+    const xa = SEGS[k].x1 - 4, xb = SEGS[k+1].x0 + 4, len = xb - xa, cx = (xa + xb)/2;
+    const rd = new THREE.Mesh(new THREE.PlaneGeometry(len, ROAD_W).rotateX(-Math.PI/2), roadMat); rd.position.set(cx, 0.03, az); scene.add(rd);   // نفس عرض شوارع المدينة عشان الوصلة تطلع مظبوطة
+    const dm = new THREE.MeshBasicMaterial({map:dashTex(true, len/8), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
+    const dl = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.5).rotateX(-Math.PI/2), dm); dl.position.set(cx, 0.05, az); scene.add(dl);
+    for (const sd of [-1,1]){
+      bPlain.box(cx, 0.05, az + sd*8.5, len, 0.04, 0.22, 0xffffff);                 // خط حافة الطريق
+      bPlain.box(cx, 0.0, az + sd*10.3, len, 0.06, 2.6, 0x77736a);                  // كتف الطريق (رصيف طوارئ)
+      bPlain.box(cx, 0.5, az + sd*13.0, len, 0.28, 0.1, 0xb9bdc2);                  // سور حماية معدني
+      for (let x = xa + 4; x < xb - 2; x += 8) bPlain.box(x, 0, az + sd*13.0, 0.14, 0.85, 0.14, 0x6f747a);
+      for (let x = xa + 10; x < xb - 6; x += 24) bGlow.box(x, 0.62, az + sd*12.92, 0.18, 0.1, 0.06, sd > 0 ? 0xff3b30 : 0xfff1b0);   // عاكسات
+    }
+    for (let x = xa + 40; x < xb - 20; x += 50) for (const sd of [-1,1]){ bPlain.box(x, 0, az + sd*14.2, 0.25, 9, 0.25, 0x555a60); bPlain.box(x, 9, az + sd*12.9, 0.18, 0.18, 2.6, 0x555a60); bGlow.box(x, 8.8, az + sd*11.8, 0.6, 0.2, 1.4, 0xfff1b0); }   // كشافات برّه السور
+    for (let d = 500; d < len - 300; d += 800){
+      const xw = xb - d, kmW = Math.max(1, Math.round((xw - SEGS[k].x1)/1000)), kmE = Math.max(1, Math.round((SEGS[k+1].x0 - xw)/1000));
+      const sw = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({map:signTexture(nm[SEGS[k].id] + ' · ' + kmW + ' كم', 0x0b6e3c, '#ffffff', '🛣️')})); sw.position.set(xw, 6, az + 16.5); sw.rotation.y = Math.PI/2; scene.add(sw);
+      const se = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.8), new THREE.MeshBasicMaterial({map:signTexture(nm[SEGS[k+1].id] + ' · ' + kmE + ' كم', 0x0b6e3c, '#ffffff', '🛣️')})); se.position.set(xw, 6, az - 16.5); se.rotation.y = -Math.PI/2; scene.add(se);
+      bPlain.box(xw, 0, az + 16.5, 0.3, 5.2, 0.3, 0x555a60); bPlain.box(xw, 0, az - 16.5, 0.3, 5.2, 0.3, 0x555a60);
+    }
+    for (let x = xa + 100; x < xb; x += 400) palms.push([x + R()*60, az + (R() < 0.5 ? -1 : 1)*(20 + R()*10), 0.9 + R()*0.3]);
+  }
+})();
+
 /* ===== أطراف المدينة والصحرا: مفيش حتة فاضية ===== */
 (function(){
   const R = mulberry32(777), cols = [0xe8d9bd,0xd9c9a3,0xcfa98a,0xe9e2d0,0xc7b79a,0xb8a58a,0xd8b9a0,0xe4c9a8], B = 36, RING = 380;
-  for (let x = MIN_X - RING; x < MAX_X; x += B) for (let z = MIN_Z - RING; z < MAX_Z + RING; z += B){
-    const dx = Math.max(MIN_X - x, x - MAX_X, 0), dz = Math.max(MIN_Z - z, z - MAX_Z, 0), dist = Math.hypot(dx, dz);
+  for (const sg of SEGS) for (let x = sg.x0 - RING; x < (sg.id === 'main' ? sg.x1 : sg.x1 + RING); x += B) for (let z = MIN_Z - RING; z < MAX_Z + RING; z += B){
+    const dx = Math.max(sg.x0 - x, x - sg.x1, 0), dz = Math.max(MIN_Z - z, z - MAX_Z, 0), dist = Math.hypot(dx, dz);
     const r1 = R(), r2 = R(), r3 = R(), r4 = R();
     if (dist < 14) continue;
+    if (Math.abs(z - AIR.rc) < 300 && (x < sg.x0 || x > sg.x1)) continue;   // الصحرا اللي حوالين الطريق السريع تفضل فاضية (من غير عمارات)
     const cx = x + r1*10, cz = z + r2*10, p = dist < 160 ? 0.85 : dist < 280 ? 0.6 : 0.3;
     if (r3 < p){
       const w = 22 + r1*12, d = 22 + r2*12, h = 10 + r4*20 + Math.min(dist, 300)*0.06;
@@ -1548,15 +1909,20 @@ for (let k=0; k<7; k++){
 })();
 /* أشجار ونخل (Instancing) */
 const dummy = new THREE.Object3D();
-function instanced(geo, mat, list, place, color){
+const REGION_MESHES = [];
+function instanced(geo, mat, list, place, color){   // مقسّمة على مناطق 1500م وبتتخبّى لما اللاعب بعيد
   if (!list.length) return null;
-  const m = new THREE.InstancedMesh(geo, mat, list.length);
-  const col = new THREE.Color();
-  list.forEach((t, i) => {
-    place(dummy, t); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
-    if (color){ col.setHex(color(t)); m.setColorAt(i, col); }
+  const buckets = new Map(); let last = null;
+  for (const t of list){ const k = Math.floor(t[0]/1500); let a = buckets.get(k); if (!a){ a = []; buckets.set(k, a); } a.push(t); }
+  buckets.forEach((arr, k) => {
+    const m = new THREE.InstancedMesh(geo, mat, arr.length), col = new THREE.Color();
+    arr.forEach((t, i) => {
+      place(dummy, t); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+      if (color){ col.setHex(color(t)); m.setColorAt(i, col); }
+    });
+    m.frustumCulled = false; m.userData.rx0 = k*1500; m.userData.rx1 = (k+1)*1500; scene.add(m); REGION_MESHES.push(m); last = m;
   });
-  m.frustumCulled = false; scene.add(m); return m;
+  return last;
 }
 {
   const rnd = (t, k) => { const s = Math.sin(t[0]*12.9898 + t[1]*78.233 + k*37.719)*43758.5453; return s - Math.floor(s); };
@@ -1568,8 +1934,8 @@ function instanced(geo, mat, list, place, color){
   const bg = new THREE.CylinderGeometry(0.1,0.18,2.2,5); bg.translate(0,1.1,0);
   for (let b = 0; b < 2; b++) instanced(bg, lam(0x5a4028), trees, (d,t)=>{ d.position.set(t[0], (2.4+b*0.5)*t[2]+0.12, t[1]); d.scale.set(t[2],t[2],t[2]); d.rotation.set(0.7*(b?-1:1), rnd(t,3+b)*6.28, 0.5); });
   const cg = new THREE.IcosahedronGeometry(1, 1), cmat = new THREE.MeshLambertMaterial({color:0xffffff, flatShading:true});
-  const BL = [[0,5.3,0,2.4,0],[1.7,4.4,0.6,1.7,-0.05],[-1.6,4.5,-0.7,1.8,-0.08],[0.3,4.2,-1.8,1.6,-0.1],[0.2,6.6,0.2,1.5,0.06]];
-  BL.forEach((q,k) => instanced(cg, cmat, trees, (d,t)=>{ const s = t[2]*q[3]*(0.9+rnd(t,10+k)*0.25); d.position.set(t[0]+q[0]*t[2], q[1]*t[2]+0.12, t[1]+q[2]*t[2]); d.scale.set(s, s*0.85, s); d.rotation.set(rnd(t,20+k)*3, rnd(t,30+k)*3, 0); }, t => shade(treeCols[t[3]], t, 40+k, q[4])));
+  const BL = [[0,5.3,0,2.4,0.01],[1.7,4.4,0.6,1.7,-0.06],[-1.6,4.5,-0.7,1.8,-0.09],[0.3,4.2,-1.8,1.6,-0.12],[0.2,6.6,0.2,1.5,0.09]];
+  BL.forEach((q,k) => instanced(cg, cmat, trees, (d,t)=>{ const s = t[2]*q[3]*(0.9+rnd(t,10+k)*0.25), wv = 0.9 + rnd(t,70)*0.3; d.position.set(t[0]+q[0]*t[2]*wv, q[1]*t[2]*(0.92+rnd(t,71)*0.2)+0.12, t[1]+q[2]*t[2]*wv); d.scale.set(s*wv, s*0.85, s*wv); d.rotation.set(rnd(t,20+k)*3, rnd(t,30+k)*3, 0); }, t => shade(treeCols[t[3]], t, 40+k, q[4])));
   const pt = new THREE.CylinderGeometry(0.28,0.46,9,8); pt.translate(0,4.5,0);
   const lean = t => (rnd(t,5)-0.5)*0.16;
   instanced(pt, lam(0x8a6a45), palms, (d,t)=>{ d.position.set(t[0], 0, t[1]); d.scale.set(t[2],t[2],t[2]); d.rotation.set(0, 0, lean(t)); });
@@ -1685,28 +2051,57 @@ function setInteriorTheme(shop){
 }
 
 /* ================= Minimap image ================= */
-const MM_SCALE = 1.0, MM_EXT = 1200;
+const MM_SCALE = 0.8, MM_Z0 = MIN_Z - 40;
+/* الخريطة بتتعرض "مرسومة": كل مدينة جنب التانية بفاصل صغير (مش بالمسافة الحقيقية 5 كم) عشان الصورة تفضل خفيفة */
+(function(){ let cur = SEGS[SEGS.length-1].x0 - 300; SEGS[SEGS.length-1].mo = 0; for (let k = SEGS.length - 2; k >= 0; k--){ const s = SEGS[k]; s.mo = cur - s.x1; cur = s.x0 + s.mo - 300; } })();
+const AIRSEG = {id:'air', x0:AIR.x - 420, x1:AIR.x + 330, rx:[], mo:0};   // المطار قطعة لوحده على الخريطة (غرب أكتوبر)
+AIRSEG.mo = (SEGS[0].x0 + SEGS[0].mo - 300) - AIRSEG.x1;
+const MMSEGS = [AIRSEG].concat(SEGS);
+const MM_X0 = AIRSEG.x0 + AIRSEG.mo - 60, MM_X1 = SEGS[SEGS.length-1].x1 + 120;
 const off = document.createElement('canvas');
-off.width = off.height = MM_EXT*2*MM_SCALE;
-const w2o = v => (v + MM_EXT) * MM_SCALE;
+off.width = Math.ceil((MM_X1 - MM_X0)*MM_SCALE); off.height = Math.ceil((MAX_Z + 40 - MM_Z0)*MM_SCALE);
+const w2ox = v => (v - MM_X0) * MM_SCALE, w2oz = z => (z - MM_Z0) * MM_SCALE;
+function mmSeg(x){ for (const s of MMSEGS) if (x >= s.x0 - 1 && x <= s.x1 + 1) return s; return null; }
+function mmNear(x){ let b = MMSEGS[0], bd = 1e12; for (const s of MMSEGS){ const d = x < s.x0 ? s.x0 - x : x > s.x1 ? x - s.x1 : 0; if (d < bd){ bd = d; b = s; } } return b; }
+function mmx(x){ let s = mmSeg(x); if (!s){ s = mmNear(x); x = clamp(x, s.x0, s.x1); } return x + s.mo; }
+function mmInv(v){ let best = MMSEGS[0], bd = 1e12; for (const s of MMSEGS){ const a0 = s.x0 + s.mo, b0 = s.x1 + s.mo, d = v < a0 ? a0 - v : v > b0 ? v - b0 : 0; if (d < bd){ bd = d; best = s; } } return clamp(v - best.mo, best.x0, best.x1); }
 (function buildMinimapImage(){
-  const g = off.getContext('2d'), S = MM_SCALE;
+  const g = off.getContext('2d'), S = MM_SCALE, mainS = SEGS[SEGS.length-1];
   g.fillStyle = '#d9c28f'; g.fillRect(0,0,off.width,off.height);
-  g.fillStyle = '#2c7fa8'; g.fillRect(w2o(MAX_X+6), 0, off.width, off.height);
+  g.fillStyle = '#2c7fa8'; g.fillRect(w2ox(mainS.x1 + 6), 0, off.width, off.height);
   g.fillStyle = '#3a3a3c';
-  for (const rc of roadX) g.fillRect(w2o(rc-9), w2o(MIN_Z), 18*S, LEN_Z*S);
-  for (const rc of roadZ) g.fillRect(w2o(MIN_X), w2o(rc-9), LEN_X*S, 18*S);
+  for (const sg of SEGS){
+    for (const rc of sg.rx) g.fillRect(w2ox(rc + sg.mo - 9), w2oz(MIN_Z), 18*S, LEN_Z*S);
+    for (const rc of roadZ) g.fillRect(w2ox(sg.x0 + sg.mo), w2oz(rc-9), (sg.x1 - sg.x0)*S, 18*S);
+  }
   const zc = {imbaba:'#b9a98f', bulaq:'#b9a98f', omraniya:'#bdb09a', faisal:'#bdb09a', haram:'#c9b894', giza:'#b9b4a8', dokki:'#b9b4a8', agouza:'#b9b4a8',
     mohandeseen:'#a9b4c4', commercial:'#b9b4a8', corniche:'#c9c2ae', newcity:'#9bb07a', desert:'#d8c08a', khufu:'#d8c08a', khafre:'#d8c08a', menkaure:'#d8c08a',
     sphinx:'#d8c08a', gem:'#c9c4b4', university:'#7fb069', zoo:'#7fb069', mall:'#8f8f94', gizasq:'#a6a6a2', lebanon:'#a6a6a2'};
   for (let i=I0; i<=I1; i++) for (let j=J0; j<=J1; j++){
-    g.fillStyle = zc[zoneGrid[i+','+j]] || '#b9b4a8';
-    g.fillRect(w2o(i*PITCH-35), w2o(j*PITCH-35), 70*S, 70*S);
+    const zn = zoneGrid[i+','+j]; if (zn === 'gap') continue;
+    const sg = segOf(i*PITCH); if (!sg) continue;
+    g.fillStyle = zc[zn] || '#b9b4a8';
+    g.fillRect(w2ox(i*PITCH - 35 + sg.mo), w2oz(j*PITCH - 35), 70*S, 70*S);
+  }
+  { // الطريق السريع في الفواصل + المطار مرسوم في مكانه الصح غرب أكتوبر
+    g.fillStyle = '#3a3a3c';
+    for (let k = 0; k < MMSEGS.length - 1; k++){ const a = MMSEGS[k], b = MMSEGS[k+1], xa = a.x1 + a.mo, xb = b.x0 + b.mo; g.fillRect(w2ox(xa) - 1, w2oz(AIR.rc - 9), (xb - xa)*S + 2, 18*S); }
+    const ax = AIR.x, az = AIR.rc, m = AIRSEG.mo, Rc = (x0, x1, z0, z1, col) => { g.fillStyle = col; g.fillRect(w2ox(x0 + m), w2oz(z0), (x1 - x0)*S, (z1 - z0)*S); };
+    Rc(ax - 420, ax + 330, az - 300, az + 300, '#e3d0a0');
+    Rc(ax - 252, ax - 208, az - 300, az + 300, '#2b2b30');          // المدرج
+    Rc(ax - 208, ax - 100, az - 15, az + 15, '#6a6a6e');            // طريق الطيارات
+    Rc(ax - 100, ax + 160, az - 150, az + 150, '#b5b5ae');          // ساحة الطيارات
+    Rc(ax - 50, ax + 10, az + 115, az + 155, '#8a9096'); Rc(ax - 50, ax + 10, az - 155, az - 115, '#8a9096');
+    Rc(ax + 157, ax + 193, az - 105, az + 105, '#7aa7c4');          // المبنى
+    Rc(ax + 180, ax + 320, az - 120, az + 120, '#c7c3b8');          // ساحة المدخل
+    Rc(ax + 250, ax + 330, az - 9, az + 9, '#3a3a3c');              // طريق البوابة
+    g.strokeStyle = '#777c82'; g.lineWidth = 2; g.strokeRect(w2ox(ax - 420 + m), w2oz(az - 300), 750*S, 600*S);
+    g.fillStyle = '#0b3d6e'; g.font = 'bold 15px Tahoma'; g.textAlign = 'center'; g.fillText('✈️ مطار سفنكس الدولي', w2ox(ax - 45 + m), w2oz(az - 170));
   }
   g.fillStyle = 'rgba(70,60,50,0.55)';
-  for (const b of buildings){ if (b.minX > 3000 || b.veh) continue; g.fillRect(w2o(b.minX), w2o(b.minZ), (b.maxX-b.minX)*S, (b.maxZ-b.minZ)*S); }
+  for (const b of buildings){ const sg = segOf((b.minX + b.maxX)/2); if (!sg || b.veh) continue; g.fillRect(w2ox(b.minX + sg.mo), w2oz(b.minZ), (b.maxX-b.minX)*S, (b.maxZ-b.minZ)*S); }
   g.fillStyle = '#ff9f0a';
-  for (const s of doors){ g.beginPath(); g.arc(w2o(s.door.x), w2o(s.door.z), 3.2*S, 0, 6.3); g.fill(); }
+  for (const s of doors){ const sg = segOf(s.door.x); if (!sg) continue; g.beginPath(); g.arc(w2ox(s.door.x + sg.mo), w2oz(s.door.z), 3.2*S, 0, 6.3); g.fill(); }
 })();
 
 bWall.toMesh(wallMat); bGlass.toMesh(glassMat); bPlain.toMesh(plainMat); bGlow.toMesh(glowMat);
@@ -1722,14 +2117,22 @@ function curbPoint(x, z){
   return {x: clamp(x, MIN_X+14, MAX_X-14), z: r.rc + (z >= r.rc ? 6.5 : -6.5), axis:'x', rc:r.rc};
 }
 const LAND = [];
+function pickDest(sp){   // الرحلات العادية جوه نفس المنطقة (لحد 4 كم)، والرحلات الطويلة من تليفونك
+  const c = LAND.filter(l => { const d = Math.hypot(l.x - sp.x, l.z - sp.z); return d > 520 && d < 4200; });
+  return c.length ? pick(c) : pick(LAND);
+}
 function addLand(name, x, z){ const s = curbPoint(x, z); LAND.push({name, x:s.x, z:s.z, axis:s.axis, rc:s.rc}); }
-addLand('الشيخ زايد', -9*PITCH, -3*PITCH); addLand('6 أكتوبر', -11*PITCH, 5*PITCH); addLand('حدائق أكتوبر', -8*PITCH, 10*PITCH);
-addLand('طريق الواحات', 0*PITCH, 11*PITCH); addLand('مطار سفنكس', -10*PITCH, 12*PITCH); addLand('ميناء إمبابة', 3*PITCH, -9*PITCH);
-addLand('كوبري إمبابة', -1*PITCH, -8*PITCH); addLand('الطريق الدائري', 4*PITCH, 11*PITCH); addLand('الشيخ زايد · الحي الأول', -7*PITCH, -9*PITCH);
+LAND.push(AIR.land);
+addLand('الشيخ زايد', (SZ_I0+4)*PITCH, -3*PITCH); addLand('بيفرلي هيلز', (SZ_I0+2)*PITCH, 3*PITCH); addLand('ميدان الشيخ زايد المركزي', (SZ_I0+5)*PITCH, 0);
+addLand('الحي الثالث · الشيخ زايد', (SZ_I0+1)*PITCH, 8*PITCH); addLand('سوديك ويست', (SZ_I1-1)*PITCH, 10*PITCH);
+addLand('6 أكتوبر', (OC_I0+4)*PITCH, 5*PITCH); addLand('حدائق أكتوبر', (OC_I0+2)*PITCH, 10*PITCH); addLand('الحي المتميز · 6 أكتوبر', (OC_I1-1)*PITCH, -6*PITCH);
+addLand('الحي الحادي عشر', (OC_I0+1)*PITCH, -2*PITCH); addLand('ميدان الحصري', (OC_I0+5)*PITCH, 2*PITCH);
+addLand('طريق الواحات', 0*PITCH, 11*PITCH); addLand('ميناء إمبابة', 3*PITCH, -9*PITCH);
+addLand('كوبري إمبابة', -1*PITCH, -8*PITCH); addLand('الطريق الدائري', 4*PITCH, 11*PITCH); addLand('الشيخ زايد · الحي الأول', (SZ_I1-2)*PITCH, -9*PITCH);
 addLand('الأهرامات', -4*PITCH, 7*PITCH); addLand('أبو الهول', -2*PITCH, 6*PITCH); addLand('المتحف المصري الكبير', -1*PITCH, 7*PITCH);
 addLand('جامعة القاهرة', 4*PITCH, 2*PITCH); addLand('حديقة الحيوان', 4*PITCH, 3*PITCH); addLand('ميدان الجيزة', 3*PITCH, 2*PITCH);
 addLand('ميدان لبنان', 0, -2*PITCH); addLand('ميدان الدقي', 2*PITCH, 0); addLand('كورنيش العجوزة', 5*PITCH, -2*PITCH);
-addLand('مول مصر', -6*PITCH, 0); addLand('إمبابة', 2*PITCH, -5*PITCH); addLand('شارع فيصل', -2*PITCH, 4*PITCH);
+addLand('مول مصر', (OC_I1-2)*PITCH, 0); addLand('إمبابة', 2*PITCH, -5*PITCH); addLand('شارع فيصل', -2*PITCH, 4*PITCH);
 addLand('العمرانية', PITCH, 5*PITCH); addLand('بولاق الدكرور', -2*PITCH, PITCH);
 addLand('معرض السيارات', 2*PITCH, 1*PITCH);
 for (const s of doors) s.stop = curbPoint(s.door.x, s.door.z);
@@ -1737,7 +2140,7 @@ for (const s of doors) s.stop = curbPoint(s.door.x, s.door.z);
 
 /* ================= Taxi mesh / cars ================= */
 function makeTaxiMesh(color){
-  const g = makeCarMesh(color, 'sedan'), T = g.userData.T;
+  PLATE_NEXT = 'taxi'; const g = makeCarMesh(color, 'sedan'); PLATE_NEXT = 'private'; const T = g.userData.T;
   const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75,0.22,0.3), bas(0xffd60a)); sign.position.set(0, T.roof[2]+0.16, T.roof[1]); g.add(sign);
   const dark = ((color >> 16 & 255) + (color >> 8 & 255) + (color & 255)) < 200;
   for (const s of [-1,1]){ const st = new THREE.Mesh(new THREE.BoxGeometry(0.04,0.2,3.6), lam(dark ? 0xf2c200 : 0x111111)); st.position.set(s*(T.W/2+0.03), 0.7, 0); g.add(st); }
@@ -1745,7 +2148,7 @@ function makeTaxiMesh(color){
 }
 let policeTex = null;
 function makePoliceMesh(){
-  const g = makeCarMesh(0xf4f6fa, 'sedan'), T = g.userData.T;
+  PLATE_NEXT = 'police'; const g = makeCarMesh(0xf4f6fa, 'sedan'); PLATE_NEXT = 'private'; const T = g.userData.T;
   if (!policeTex){
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
     x.fillStyle = '#1e50c8'; x.fillRect(0,0,256,64); x.fillStyle = '#fff'; x.font = 'bold 44px Tahoma, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('شرطة', 128, 34);
@@ -1774,22 +2177,24 @@ function removeCar(c){
 
 
 /* ================= بنزينات + يفط إعلانات ================= */
-const STATIONS = [];
+const STATIONS = []; STATIONS.push(AIR.fuel);
 function nearStation(){ const o = car; if (!o) return null; for (const s of STATIONS) if (Math.hypot(s.x - o.x, s.z - o.z) < 16) return s; return null; }
 function refuel(){
   const cost = Math.ceil((100 - fuel)*0.6);
-  if (cash < cost){ showToast('معاكش فلوس كفاية للبنزين 😅'); return; }
-  cash -= cost; fuel = 100; setMoney(); beep(520, 0.1); showToast('⛽ فوّلت الخزان · -' + cost + ' ج');
+  if (cost <= 0){ showToast('الخزان مليان ⛽'); return; }
+  curShop = {n:'⛽ بنزينة', t:'fuel'};
+  askPay(cost, 'تعبئة بنزين', () => { fuel = 100; beep(520, 0.1); showToast('⛽ فوّلت الخزان'); });
 }
 (function buildStations(){
   const boxG = new THREE.BoxGeometry(1, 1, 1), blue = lam(0x0d2a8a), white = lam(0xe8e8ee), grey = lam(0x8c8f9a), red = lam(0xd32f2f);
   const mSign = new THREE.MeshBasicMaterial({map:signTexture('بنزينة الجيزة', 0x0d2a8a, '#ffffff', '⛽')});
   const mStore = new THREE.MeshBasicMaterial({map:signTexture('ON THE ROAD', 0xffc107, '#0d2a8a')});
-  for (let i = 0; i < roadX.length; i++) for (let j = 0; j < roadZ.length - 1; j++){
-    if ((i*5 + j*3) % 9 !== 0) continue;
-    const side = ((i + j) & 1) ? 1 : -1, x = roadX[i] + side*10.5, z = (roadZ[j] + roadZ[j+1])/2;
-    if (x < MIN_X + 30 || x > MAX_X - 30 || z < MIN_Z + 30 || z > MAX_Z - 30) continue;
+  for (const key in zoneGrid){
+    const sl = stnSlot(key); if (sl < 0) continue;
+    const kp = key.split(','), cx = (+kp[0])*PITCH, cz = (+kp[1])*PITCH, o = CORNERS[sl], ox = o[0] > 0 ? 1 : -1, oz = o[1] > 0 ? 1 : -1;
+    const side = -ox, x = cx + ox*27, z = cz + oz*15.8;
     const g = new THREE.Group(); g.position.set(x, 0, z);
+    add(g, boxG, lam(0x8a8d94), -ox*11.2, 0.05, 0, 31.6, 0.1, 31.6);
     add(g, boxG, lam(0x55585f), 0, 0.06, 0, 9.5, 0.12, 16);
     add(g, boxG, blue, 0, 5.6, 0, 9, 0.9, 15); add(g, boxG, white, 0, 5.1, 0, 8.6, 0.3, 14.6);
     for (const px of [-3, 3]) for (const pz of [-6, 6]) add(g, boxG, white, px, 2.5, pz, 0.5, 5, 0.5);
@@ -1843,7 +2248,7 @@ let camYaw = Math.PI/2, camPitch = 0.35, lookTime = 0;
 let started = false, phoneOpen = false, scr = 'home', myName = 'سواق';
 let gps = null;
 
-const OFFICER_LOOK = [0,2,1,1,1,0,0,1,1,1,10,0,0]; let officer = false;
+const OFFICER_LOOK = [0,2,1,1,1,0,0,1,1,1,10,0,0]; OFFICER_LOOK.police = true; let officer = false;
 function applyLook(){
   const old = player.mesh, vis = old.visible;
   scene.remove(old);
@@ -1914,8 +2319,8 @@ function setGPS(x, z, name){
 
 flushSigns();
 /* ================= Traffic & pedestrians ================= */
-const carColors = [0xffd60a,0xffd60a,0xffe01a,0xfdd000,0xffc800,0xffea3d];   // كل العربيات أصفر
-const taxiColors = [0xffd60a,0xffe01a,0xfdd000,0xffc800];
+const carColors = [0xf2f2f2,0xf2f2f2,0xc9ccd1,0xa7abb0,0x111111,0x1f3a5f,0x8b1a1a,0x7a7d82,0xd8cdb0,0x2e5d3a,0xc62828,0x1565c0,0x5d4037,0x3949ab,0x90a4ae,0xe0e0e0,0x37474f,0x6d4c41];   // عربيات ملاكي متنوعة
+const taxiColors = [0xffd60a,0xffd60a,0xffc800,0xf5f5f5,0x1a1a1a];
 const playerTaxi = newCar(0xffd60a, HOME.x, HOME.z, HOME.axis === 'z' ? 0 : Math.PI/2, 'free', true);
 for (const p of [[0,0],[-176,176],[176,-176],[-300,300],[300,-300],[-400,-200],[100,500],[250,60]]){
   const cp = curbPoint(p[0], p[1]);
@@ -1923,17 +2328,17 @@ for (const p of [[0,0],[-176,176],[176,-176],[-300,300],[300,-300],[-400,-200],[
 }
 function spawnNPC(){
   const axis = Math.random() < 0.5 ? 'x' : 'z';
-  const rc = axis === 'x' ? pick(roadZ) : pick(roadX), dir = Math.random() < 0.5 ? -1 : 1;
+  const f0 = (mode === 'car' && car) ? car : player, S0 = segNear(f0.x), rc = axis === 'x' ? pick(roadZ) : pick(S0.rx), dir = Math.random() < 0.5 ? -1 : 1;
   let lane, rot;
   if (axis === 'x'){ lane = rc + dir*4; rot = dir > 0 ? Math.PI/2 : -Math.PI/2; }
   else { lane = rc - dir*4; rot = dir > 0 ? 0 : Math.PI; }
   let along, x, z, tries = 0;
   do {
-    along = axis === 'x' ? clamp(player.x + rand(-420,420), MIN_X+10, MAX_X-10) : clamp(player.z + rand(-420,420), MIN_Z+10, MAX_Z-10);
+    along = axis === 'x' ? clamp(f0.x + rand(-420,420), S0.x0+10, S0.x1-10) : clamp(f0.z + rand(-420,420), MIN_Z+10, MAX_Z-10);
     x = axis === 'x' ? along : lane; z = axis === 'x' ? lane : along;
     tries++;
-  } while (Math.hypot(x-player.x, z-player.z) < 60 && tries < 20);
-  const rr = Math.random(), taxi = rr < 0.33, police = rr >= 0.33 && rr < 0.39;
+  } while (Math.hypot(x-f0.x, z-f0.z) < 60 && tries < 20);
+  const rr = Math.random(), pp = gameMode === 'check' ? 0.2 : 0.04, taxi = rr < 0.12, police = rr >= 0.12 && rr < 0.12 + pp;
   const c = newCar(taxi ? pick(taxiColors) : pick(carColors), x, z, rot, 'npc', taxi, pick(CT));
   if (police){ scene.remove(c.mesh); c.mesh = makePoliceMesh(); c.type = 'sedan'; scene.add(c.mesh); c.isPolice = true; c.sync(); }
   c.npc = {axis, dir, v: rand(9,14)};
@@ -1946,8 +2351,9 @@ function spawnPed(){
   const axis = Math.random() < 0.5 ? 'x' : 'z', side = Math.random() < 0.5 ? -1 : 1, dir = Math.random() < 0.5 ? -1 : 1;
   const m = buildAvatar(randLook(Math.random));
   const p = {axis, dir, speed: rand(1.2,1.8), phase: rand(0,6), mesh: m, x:0, z:0};
-  if (axis === 'x'){ p.z = pick(roadZ) + side*11; p.x = rand(MIN_X+10, MAX_X-10); }
-  else { p.x = pick(roadX) + side*11; p.z = rand(MIN_Z+10, MAX_Z-10); }
+  const S0 = segNear(player.x);
+  if (axis === 'x'){ p.z = pick(roadZ) + side*11; p.x = rand(S0.x0+10, S0.x1-10); }
+  else { p.x = pick(S0.rx) + side*11; p.z = rand(MIN_Z+10, MAX_Z-10); }
   m.rotation.y = axis === 'x' ? (dir > 0 ? Math.PI/2 : -Math.PI/2) : (dir > 0 ? 0 : Math.PI);
   scene.add(m); peds.push(p);
 }
@@ -1962,8 +2368,9 @@ function pickSpot(){
   for (let t=0; t<30; t++){
     const axis = Math.random() < 0.5 ? 'x' : 'z', side = Math.random() < 0.5 ? -1 : 1;
     let x, z;
-    if (axis === 'x'){ z = pick(roadZ) + side*11.5; x = clamp(player.x + rand(-700,700), MIN_X+20, MAX_X-20); }
-    else { x = pick(roadX) + side*11.5; z = clamp(player.z + rand(-700,700), MIN_Z+20, MAX_Z-20); }
+    const S0 = segNear(player.x);
+    if (axis === 'x'){ z = pick(roadZ) + side*11.5; x = clamp(player.x + rand(-700,700), S0.x0+20, S0.x1-20); }
+    else { x = pick(S0.rx) + side*11.5; z = clamp(player.z + rand(-700,700), MIN_Z+20, MAX_Z-20); }
     const d = Math.hypot(x-player.x, z-player.z);
     if (d > 110 && d < 700) return {x, z, face: axis === 'x' ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI/2 : Math.PI/2)};
   }
@@ -1975,8 +2382,7 @@ function spawnPax(urgent){
   mesh.position.set(sp.x, 0.12, sp.z); mesh.rotation.y = sp.face; scene.add(mesh);
   const beacon = new THREE.Mesh(paxBeaconGeo, new THREE.MeshBasicMaterial({color: urgent ? 0xff3b30 : 0x34c759, transparent:true, opacity:0.4, side:THREE.DoubleSide, depthWrite:false}));
   beacon.position.set(sp.x, 20, sp.z); scene.add(beacon);
-  let dest = pick(LAND), k = 0;
-  while (Math.hypot(dest.x-sp.x, dest.z-sp.z) < 520 && k++ < 40) dest = pick(LAND);
+  let dest = pickDest(sp);
   WAIT.push({x:sp.x, z:sp.z, mesh, beacon, dest, urgent, expires: urgent ? 80 : 150, t:0, label: pick(urgent ? URGENT_LBL : NORMAL_LBL)});
 }
 function removePax(p){
@@ -2054,8 +2460,8 @@ function buildCheckpoints(){
   const used = [];
   let guard = 0;
   while (CPS.length < 8 && guard++ < 200){
-    const axis = Math.random() < 0.5 ? 'z' : 'x', rc = axis === 'z' ? pick(roadX) : pick(roadZ);
-    const along = axis === 'z' ? rand(MIN_Z+60, MAX_Z-60) : rand(MIN_X+60, MAX_X-60);
+    const S0 = segNear(player.x), axis = Math.random() < 0.5 ? 'z' : 'x', rc = axis === 'z' ? pick(S0.rx) : pick(roadZ);
+    const along = axis === 'z' ? rand(MIN_Z+60, MAX_Z-60) : rand(S0.x0+60, S0.x1-60);
     const x = axis === 'z' ? rc : along, z = axis === 'z' ? along : rc;
     if (used.some(u => Math.hypot(u[0]-x, u[1]-z) < 150)) continue;
     used.push([x, z]);
@@ -2109,6 +2515,16 @@ function updateCheckpoints(dt, now){
 /* ================= تاكسي يجيلك (من الموبايل) ================= */
 let ride = null;
 function planRoute(sx, sz, dest){
+  const a = segNear(sx), b = segNear(dest.x);
+  if (a === b) return planRouteLocal(sx, sz, dest);
+  const p = roadInfo(sx, sz), pts = [];
+  if (p.axis === 'z') pts.push({x:p.rc, z:AIR.rc});
+  else if (p.rc !== AIR.rc){ const rv = a.rx[nearestIdx(a.rx, sx)]; pts.push({x:rv, z:p.rc}, {x:rv, z:AIR.rc}); }
+  const ia = SEGS.indexOf(a), ib = SEGS.indexOf(b), st = ib > ia ? 1 : -1;
+  for (let k = ia; k !== ib; k += st){ const s = SEGS[k], n = SEGS[k+st]; pts.push({x: st > 0 ? s.x1 - 6 : s.x0 + 6, z:AIR.rc}, {x: st > 0 ? n.x0 + 6 : n.x1 - 6, z:AIR.rc}); }
+  return pts.concat(planRouteLocal(pts[pts.length-1].x, AIR.rc, dest));
+}
+function planRouteLocal(sx, sz, dest){
   const p = roadInfo(sx, sz), pts = [];
   const final = {x:dest.x, z:dest.z, final:true};
   if (p.axis === 'z'){
@@ -2130,7 +2546,7 @@ function callRideTaxi(){
   if (mode !== 'foot' || inInt){ showToast('لازم تكون واقف برّه عشان التاكسي يلاقيك'); return; }
   const p = curbPoint(player.x, player.z), dir = Math.random() < 0.5 ? -1 : 1;
   let sx = p.x, sz = p.z;
-  if (p.axis === 'z') sz = clamp(p.z + dir*240, MIN_Z+14, MAX_Z-14); else sx = clamp(p.x + dir*240, MIN_X+14, MAX_X-14);
+  if (p.axis === 'z') sz = clamp(p.z + dir*240, MIN_Z+14, MAX_Z-14); else sx = clamp(p.x + dir*240, segNear(p.x).x0+14, segNear(p.x).x1-14);
   const c = newCar(0xf5f5f5, sx, sz, Math.atan2(p.x - sx, p.z - sz), 'ride', true);
   ride = {car:c, state:'coming', route:[{x:p.x, z:p.z, final:true}], idx:0, dist:0, dest:null};
   showToast('🚕 التاكسي جاي لك... استنّى على الرصيف', 3000); beep(520, 0.1);
@@ -2171,7 +2587,7 @@ function updateRide(dt){
   c.rot = lerpAngle(c.rot, Math.atan2(dx, dz), 1 - Math.exp(-5*dt));
   let rem = dist;
   for (let k=ride.idx+1; k<ride.route.length; k++) rem += Math.hypot(ride.route[k].x - ride.route[k-1].x, ride.route[k].z - ride.route[k-1].z);
-  let cap = Math.min(ride.state === 'trip' ? 19 : 17, Math.sqrt(2*6*Math.max(0, rem - 2)));
+  let cap = Math.min((ride.state === 'trip' ? 19 : 17) * (segOf(c.x) ? 1 : 2.4), Math.sqrt(2*6*Math.max(0, rem - 2)));
   if (!wp.final && dist < 14) cap = Math.min(cap, 8);
   c.speed += (cap - c.speed)*Math.min(1, 2.5*dt);
   c.x += Math.sin(c.rot)*c.speed*dt; c.z += Math.cos(c.rot)*c.speed*dt;
@@ -2202,10 +2618,25 @@ function exitShop(){
   curShop = null; shopOpen = false; $('shopui').style.display = 'none';
   applyTime();
 }
+let pendingPay = null;
+function askPay(cost, label, done){ pendingPay = {cost, label, done}; if (!shopOpen) openShop(curShop); else renderShop(); }
+function payHandler(m){
+  const pp = pendingPay; if (!pp) return;
+  if (m === 'cancel'){ pendingPay = null; if (curShop && curShop.t === 'fuel') closeShop(); else renderShop(); return; }
+  if (m === 'cash'){
+    if (cash < pp.cost){ showToast('الكاش مش كفاية 😅 جرّب الفيزا'); return; }
+    cash -= pp.cost; showToast('💵 دفعت كاش · -' + pp.cost.toLocaleString('ar-EG') + ' ج');
+  } else {
+    if (bankBal < pp.cost){ showToast('💳 الفيزا اترفضت — الرصيد مش كفاية'); beep(200, 0.2); return; }
+    bankBal -= pp.cost; showToast('💳 الفيزا اتقبلت ✅ · -' + pp.cost.toLocaleString('ar-EG') + ' ج');
+  }
+  setMoney(); pendingPay = null; pp.done(); beep(620, 0.1);
+  if (curShop && curShop.t === 'fuel') closeShop(); else renderShop();
+}
 function openShop(s){
   shopOpen = true; $('shopui').style.display = 'flex'; renderShop();
 }
-function closeShop(){ shopOpen = false; $('shopui').style.display = 'none'; if (curShop && curShop.t === 'cars') curShop = null; }
+function closeShop(){ shopOpen = false; pendingPay = null; $('shopui').style.display = 'none'; if (curShop && (curShop.t === 'cars' || curShop.t === 'fuel')) curShop = null; }
 
 const CARS_SALE = [
   {i:'🚗', n:'فيات 128 (قديمة)', p:5000,   type:'sedan', col:0xd8cdb0, mul:0.9,  d:'اقتصادية وبسيطة'},
@@ -2219,15 +2650,22 @@ const CARS_SALE = [
 let carsBought = 0;
 function buyCar(i){
   const c = CARS_SALE[i]; if (!c || !SHOWROOM) return;
-  if (cash < c.p){ showToast('معاكش ' + c.p.toLocaleString('ar-EG') + ' ج 😅 (الكاش بس)'); return; }
-  cash -= c.p; setMoney();
-  const k = carsBought++, nc = newCar(c.col, SHOWROOM.x + ((k % 5) - 2)*8, SHOWROOM.z + 26 + Math.floor(k/5)*8, Math.PI, 'free', false, c.type);
-  nc.mul = c.mul; beep(660, 0.12); showToast('🎉 اشتريت ' + c.n + ' — هتلاقيها قدّام المعرض', 3500); closeShop();
+  askPay(c.p, c.n, () => {
+    const k = carsBought++, nc = newCar(c.col, SHOWROOM.x + ((k % 5) - 2)*8, SHOWROOM.z + 26 + Math.floor(k/5)*8, Math.PI, 'free', false, c.type);
+    nc.mul = c.mul; beep(660, 0.12); showToast('🎉 اشتريت ' + c.n + ' — هتلاقيها قدّام المعرض', 3500); closeShop();
+  });
 }
 function renderShop(){
   const s = curShop; if (!s) return;
   $('shopTitle').textContent = s.n;
   $('shopSub').textContent = '💵 ' + Math.round(cash) + ' ج · 🏦 ' + Math.round(bankBal) + ' ج' + (s.t === 'food' ? ' · شبع ' + Math.round(hunger) + '%' : '');
+  if (pendingPay){
+    $('shopBody').innerHTML = '<div class="msg"><b>🧑‍💼 الموظف:</b> الحساب <b>' + pendingPay.cost.toLocaleString('ar-EG') + ' ج</b> (' + pendingPay.label + ') — تدفع <b>كاش ولا فيزا؟</b></div>' +
+      '<div class="item" data-act="pay:cash"><span>💵 كاش</span><b>معاك ' + Math.round(cash) + ' ج</b></div>' +
+      '<div class="item" data-act="pay:visa"><span>💳 فيزا</span><b>رصيد ' + Math.round(bankBal) + ' ج</b></div>' +
+      '<div class="item" data-act="pay:cancel"><span>↩️ إلغاء</span></div>';
+    return;
+  }
   let h = '';
   if (s.t === 'cars'){
     h += '<small>أرخص عربية ٥٠٠٠ ج · بتظهر قدّام المعرض</small>';
@@ -2247,13 +2685,13 @@ function renderShop(){
 $('shopBody').addEventListener('click', e => {
   const t = e.target.closest('[data-act]'); if (!t || !curShop) return;
   const p = t.dataset.act.split(':'), a = p[0];
+  if (a === 'pay'){ payHandler(p[1]); return; }
   if (a === 'buycar'){ buyCar(parseInt(p[1], 10)); }
   else if (a === 'buy'){
     const m = curShop.menu[parseInt(p[1], 10)];
     if (!m) return;
-    if (cash < m[1]){ showToast('معاكش فلوس كفاية 😅'); return; }
     if (hunger >= 98){ showToast('إنت شبعان أصلاً 😄'); return; }
-    cash -= m[1]; hunger = Math.min(100, hunger + m[2]); setMoney(); beep(520, 0.08); showToast('😋 كلت ' + m[0] + ' · الشبع ' + Math.round(hunger) + '%');
+    askPay(m[1], m[0], () => { hunger = Math.min(100, hunger + m[2]); beep(520, 0.08); showToast('😋 كلت ' + m[0] + ' · الشبع ' + Math.round(hunger) + '%'); }); return;
   } else if (a === 'dep' || a === 'wd'){
     const amt = p[1] === 'كله' ? (a === 'dep' ? cash : bankBal) : parseInt(p[1], 10);
     if (a === 'dep'){ const x = Math.min(amt, cash); if (x <= 0){ showToast('مفيش فلوس تتودّع'); return; } cash -= x; bankBal += x; showToast('اتودّع ' + Math.round(x) + ' ج'); }
@@ -2281,6 +2719,11 @@ function startStation(){
   const sr1 = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.3,0.5), bas(0xff0000)); sr1.position.set(hut.position.x, 3, hut.position.z); g.add(sr1);
   player.x = cp.x; player.z = cp.z; player.rot = ax ? (side > 0 ? -Math.PI/2 : Math.PI/2) : (side > 0 ? Math.PI : 0); camYaw = player.rot;
   station = {group:g, ax, side, dir, rc:cp.rc, lane:cp.rc + side*4, stopAlong:ax ? cp.z : cp.x, rot:ax ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI/2 : -Math.PI/2)};
+  station.sirens = [];
+  for (const k of [-1, 1]){
+    const pc = makePoliceMesh(), off = k*13, ab = ax ? [cp.rc + side*7.6, cp.z + off] : [cp.x + off, cp.rc + side*7.6];
+    pc.position.set(ab[0] - cp.x, 0, ab[1] - cp.z); pc.rotation.y = station.rot + (k > 0 ? 0 : 0.12); g.add(pc); station.sirens.push(pc.userData);
+  }
   suspTimer = 2; inspected = 0; inspRight = 0;
 }
 function endStation(){
@@ -2299,7 +2742,7 @@ function genSuspect(type){
 }
 function spawnSuspect(){
   const S = station; if (!S) return;
-  const lim = S.ax ? [MIN_Z + 15, MAX_Z - 15] : [MIN_X + 15, MAX_X - 15];
+  const sgS = segNear(player.x), lim = S.ax ? [MIN_Z + 15, MAX_Z - 15] : [sgS.x0 + 15, sgS.x1 - 15];
   const a0 = clamp(S.stopAlong - S.dir*220, lim[0], lim[1]);
   const type = pick(['sedan','sedan','hatch','micro']);
   const c = newCar(pick(carColors), S.ax ? S.lane : a0, S.ax ? a0 : S.lane, S.rot, 'susp', false, type);
@@ -2308,6 +2751,7 @@ function spawnSuspect(){
 }
 function updateSuspect(dt){
   if (gameMode !== 'check' || !station) return;
+  if (station.sirens){ const f = Math.floor(performance.now()/250) % 2 === 0; for (const u of station.sirens){ u.sirenR.visible = f; u.sirenB.visible = !f; } }
   if (!susp){ suspTimer -= dt; if (suspTimer <= 0) spawnSuspect(); return; }
   const c = susp.car, S = station;
   if (susp.state === 'coming'){
@@ -2397,7 +2841,7 @@ function doAction(){
 function togglePhone(){
   if (!started || shopOpen || mode === 'passenger' && ride && ride.state === 'trip') return;
   phoneOpen = !phoneOpen;
-  $('phone').classList.toggle('show', phoneOpen);
+  $('phone').classList.toggle('show', phoneOpen); document.body.classList.toggle('ph', phoneOpen);
   if (phoneOpen){ scr = 'home'; renderPhone(); }
 }
 function enterPlayerTaxi(){
@@ -2461,10 +2905,10 @@ function dockHtml(){
 }
 function genOffer(){
   const sp = pickSpot(); if (!sp) return null;
-  let dest = pick(LAND), k = 0; while (Math.hypot(dest.x - sp.x, dest.z - sp.z) < 520 && k++ < 40) dest = pick(LAND);
+  let dest = pickDest(sp);
   const o = mode === 'car' ? car : player, trip = Math.hypot(dest.x - sp.x, dest.z - sp.z)*1.25, urgent = gameMode === 'urgent';
   return {sp:sp, dest:dest, name:pick(FIRST) + ' ' + pick(LASTN), toPick:Math.hypot(sp.x - o.x, sp.z - o.z), trip:trip, urgent:urgent,
-          fare:Math.round(urgent ? (40 + trip*0.05)*1.8 : 15 + trip*0.032), exp:Date.now() + 45000};
+          fare:Math.round((urgent ? (40 + trip*0.05)*1.8 : 15 + trip*0.032)*(dest === AIR.land ? 1.4 : 1)), exp:Date.now() + 45000};
 }
 function refreshOffers(){
   offers = offers.filter(o => o.exp > Date.now());
@@ -2498,11 +2942,16 @@ function acceptOffer(i){
 function toggleMap(force){
   if (!started) return;
   gOpen = force === undefined ? !gOpen : force; $('gmap').style.display = gOpen ? 'block' : 'none';
-  if (gOpen){ const o = focusObj(); gCx = o.x; gCz = o.z; buildLegend(); drawFullMap(); }
+  if (gOpen){ const o = focusObj(); gCx = mmx(o.x); gCz = o.z; buildLegend(); drawFullMap(); }
 }
 let gOpen = false, gR = 2300, gCx = 0, gCz = 0;
 
 function routePts(sx, sz, dx, dz){
+  if (segNear(sx) === segNear(dx)) return routePtsLocal(sx, sz, dx, dz);
+  const di = roadInfo(dx, dz), pts = planRoute(sx, sz, {x:dx, z:dz, axis:di.axis, rc:di.rc});
+  return [[sx, sz]].concat(pts.map(q => [q.x, q.z]));
+}
+function routePtsLocal(sx, sz, dx, dz){
   const r = roadInfo(sx, sz), d = roadInfo(dx, dz), p = [[sx, sz]];
   if (r.axis === 'z'){
     const tz = d.axis === 'x' ? d.rc : roadZ[nearestIdx(roadZ, dz)];
@@ -2538,14 +2987,14 @@ $('gsearch').addEventListener('input', e => {
 });
 $('gres').addEventListener('click', e => {
   const t = e.target.closest('[data-i]'); if (!t) return; const a = $('gres')._r[+t.dataset.i]; if (!a) return;
-  setGPS(a.x, a.z, a.n); gCx = a.x; gCz = a.z; $('gres').style.display = 'none'; $('gsearch').value = a.n; showToast('📍 علّمت على ' + a.n); drawFullMap();
+  setGPS(a.x, a.z, a.n); gCx = mmx(a.x); gCz = a.z; $('gres').style.display = 'none'; $('gsearch').value = a.n; showToast('📍 علّمت على ' + a.n); drawFullMap();
 });
 function drawFullMap(){
   const cv = $('gmapCv'), W = cv.width = window.innerWidth, H = cv.height = window.innerHeight, g = cv.getContext('2d');
   const ppm = Math.min(W, H)/gR, sw = W/ppm, sh = H/ppm, x0 = gCx - sw/2, z0 = gCz - sh/2;
   g.fillStyle = '#0b1a33'; g.fillRect(0, 0, W, H);
-  g.drawImage(off, w2o(x0), w2o(z0), sw*MM_SCALE, sh*MM_SCALE, 0, 0, W, H);
-  const tp = (x, z) => [(x - x0)*ppm, (z - z0)*ppm];
+  g.drawImage(off, w2ox(x0), w2oz(z0), sw*MM_SCALE, sh*MM_SCALE, 0, 0, W, H);
+  const tp = (x, z) => [(mmx(x) - x0)*ppm, (z - z0)*ppm];
   g.font = 'bold 14px Tahoma'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#000'; g.fillStyle = '#fff';
   if (!gHide.land) for (const l of LAND){ const q = tp(l.x, l.z); g.fillStyle = '#ffb300'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.strokeText(l.name, q[0], q[1] - 12); g.fillText(l.name, q[0], q[1] - 12); }
   if (!gHide.gas) for (const s of STATIONS){ const q = tp(s.x, s.z); g.fillStyle = '#ff9f0a'; g.fillRect(q[0] - 7, q[1] - 7, 14, 14); g.fillStyle = '#000'; g.font = '11px Tahoma'; g.fillText('⛽', q[0], q[1] + 4); }
@@ -2561,13 +3010,13 @@ function drawFullMap(){
   cv.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, cx:gCx, cz:gCz, moved:false}; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (!drag) return; const ppm = Math.min(cv.width, cv.height)/gR, dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true; gCx = drag.cx - dx/ppm; gCz = drag.cz - dy/ppm; drawFullMap(); });
   cv.addEventListener('pointerup', e => {
-    if (drag && !drag.moved){ const ppm = Math.min(cv.width, cv.height)/gR; setGPS(gCx - cv.width/ppm/2 + e.clientX/ppm, gCz - cv.height/ppm/2 + e.clientY/ppm, 'علامتك'); showToast('📍 اتعلّمت على الخريطة'); drawFullMap(); }
+    if (drag && !drag.moved){ const ppm = Math.min(cv.width, cv.height)/gR; setGPS(mmInv(gCx - cv.width/ppm/2 + e.clientX/ppm), gCz - cv.height/ppm/2 + e.clientY/ppm, 'علامتك'); showToast('📍 اتعلّمت على الخريطة'); drawFullMap(); }
     drag = null;
   });
   cv.addEventListener('wheel', e => { e.preventDefault(); gR = clamp(gR*(e.deltaY > 0 ? 1.15 : 0.87), 300, 2600); drawFullMap(); }, {passive:false});
   $('gzIn').onclick = () => { gR = clamp(gR*0.8, 300, 2600); drawFullMap(); };
   $('gzOut').onclick = () => { gR = clamp(gR*1.25, 300, 2600); drawFullMap(); };
-  $('gzMe').onclick = () => { const o = focusObj(); gCx = o.x; gCz = o.z; drawFullMap(); };
+  $('gzMe').onclick = () => { const o = focusObj(); gCx = mmx(o.x); gCz = o.z; drawFullMap(); };
   $('gmapX').onclick = () => toggleMap(false);
   window.addEventListener('resize', () => { if (gOpen) drawFullMap(); });
   setInterval(() => { if (gOpen && !drag) drawFullMap(); }, 700);
@@ -2655,9 +3104,9 @@ $('phone').addEventListener('click', e => {
 });
 function drawBigMap(){
   const cv = $('bigmap'); if (!cv) return;
-  const g = cv.getContext('2d'), S = cv.width, R = 2300, X0 = MID_X - R/2, Z0 = MID_Z - R/2;
-  g.drawImage(off, w2o(X0), w2o(Z0), R*MM_SCALE, R*MM_SCALE, 0, 0, S, S);
-  const tp = (x,z) => [(x - X0)/R*S, (z - Z0)/R*S];
+  const g = cv.getContext('2d'), S = cv.width, R = 1500, fo = (mode === 'car' || mode === 'passenger') ? (mode === 'car' ? car : ride.car) : player, X0 = mmx(fo.x) - R/2, Z0 = fo.z - R/2;
+  g.drawImage(off, w2ox(X0), w2oz(Z0), R*MM_SCALE, R*MM_SCALE, 0, 0, S, S);
+  const tp = (x,z) => [(mmx(x) - X0)/R*S, (z - Z0)/R*S];
   for (const p of WAIT){ const q = tp(p.x, p.z); g.fillStyle = p.urgent ? '#ff3b30' : '#34c759'; g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 6.3); g.fill(); }
   CPS.forEach((c, i) => { const q = tp(c.x, c.z); g.fillStyle = i === cpIdx ? '#ffd60a' : '#a0a0a0'; g.fillRect(q[0]-3, q[1]-3, 6, 6); });
   if (gps){ const q = tp(gps.x, gps.z); g.fillStyle = '#ff2d95'; g.beginPath(); g.arc(q[0], q[1], 5, 0, 6.3); g.fill(); }
@@ -2674,8 +3123,9 @@ function drawMini(){
   const o = mode === 'car' ? car : (mode === 'passenger' && ride ? ride.car : player), view = 280, S = 140, k = S/view;
   mctx.setTransform(1,0,0,1,0,0); mctx.clearRect(0,0,S,S);
   mctx.save(); mctx.translate(S/2, S/2); mctx.rotate(camYaw - Math.PI);
-  const sw = view*MM_SCALE;
-  mctx.drawImage(off, w2o(o.x) - sw/2, w2o(o.z) - sw/2, sw, sw, -S/2, -S/2, S, S);
+  const sw = view*MM_SCALE, msg = mmSeg(o.x);
+  if (msg) mctx.drawImage(off, w2ox(o.x + msg.mo) - sw/2, w2oz(o.z) - sw/2, sw, sw, -S/2, -S/2, S, S);
+  else { mctx.fillStyle = '#d9c28f'; mctx.fillRect(-S, -S, 2*S, 2*S); mctx.fillStyle = '#3a3a3c'; mctx.fillRect(-S, (AIR.rc - o.z)*k - 10*k, 2*S, 20*k); }
   const dot = (x, z, col, r) => { mctx.fillStyle = col; mctx.beginPath(); mctx.arc((x-o.x)*k, (z-o.z)*k, r, 0, 6.3); mctx.fill(); };
   for (const p of WAIT) dot(p.x, p.z, p.urgent ? '#ff3b30' : '#34c759', 3.5);
   for (const c of cars) if (c.kind === 'racer') dot(c.x, c.z, '#00b4ff', 3.5);
@@ -2832,7 +3282,7 @@ joyZone.addEventListener('pointermove', e => {
   if (e.pointerId !== joyId) return;
   let dx = e.clientX - joyOrigin.x, dy = e.clientY - joyOrigin.y;
   const d = Math.hypot(dx,dy); if (d > JR){ dx *= JR/d; dy *= JR/d; }
-  joy.x = dx/JR; joy.y = -dy/JR;
+  { let jx = dx/JR, jy = -dy/JR; const jm = Math.hypot(jx, jy), DZ = 0.14; if (jm < DZ) jx = jy = 0; else { const kk = (jm - DZ)/(1 - DZ)/jm; jx *= kk; jy *= kk; } joy.x = jx; joy.y = jy; }
   joyKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
 });
 function endJoy(e){ if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; joyBase.style.display = 'none'; }
@@ -2935,7 +3385,7 @@ function updateNPC(c, dt){
   const target = blocked ? 0 : n.v;
   c.speed += (target - c.speed)*Math.min(1, (blocked ? 5 : 1.5)*dt);
   c[n.axis] += n.dir*c.speed*dt;
-  const lo = n.axis === 'x' ? MIN_X + 8 : MIN_Z + 8, hi = n.axis === 'x' ? MAX_X - 8 : MAX_Z - 8;
+  const sgc = segNear(c.x), lo = n.axis === 'x' ? sgc.x0 + 8 : MIN_Z + 8, hi = n.axis === 'x' ? sgc.x1 - 8 : MAX_Z - 8;
   if (c[n.axis] > hi) c[n.axis] = lo; else if (c[n.axis] < lo) c[n.axis] = hi;
   c.rt = (c.rt || 0) + dt;
   if (c.rt > 1.5){                                   // لو بعدت عن اللاعب ارجعها حواليه
@@ -2944,7 +3394,7 @@ function updateNPC(c, dt){
       const axis = Math.random() < 0.5 ? 'x' : 'z', roads = axis === 'x' ? roadZ : roadX, near = roads.filter(v => Math.abs(v - (axis === 'x' ? f.z : f.x)) < 300);
       if (near.length){
         const rc = pick(near), dir = Math.random() < 0.5 ? -1 : 1, along = (axis === 'x' ? f.x : f.z) + rand(-380, 380);
-        const nx = axis === 'x' ? clamp(along, MIN_X+10, MAX_X-10) : rc - dir*4, nz = axis === 'x' ? rc + dir*4 : clamp(along, MIN_Z+10, MAX_Z-10);
+        const sgf = segNear(f.x), nx = axis === 'x' ? clamp(along, sgf.x0+10, sgf.x1-10) : rc - dir*4, nz = axis === 'x' ? rc + dir*4 : clamp(along, MIN_Z+10, MAX_Z-10);
         if (Math.hypot(nx - f.x, nz - f.z) > 130){
           c.x = nx; c.z = nz; c.rot = axis === 'x' ? (dir > 0 ? Math.PI/2 : -Math.PI/2) : (dir > 0 ? 0 : Math.PI);
           n.axis = axis; n.dir = dir; c.speed = n.v;
@@ -2953,13 +3403,23 @@ function updateNPC(c, dt){
     }
   }
 }
+function relocPed(p, ox, oz){   // المشاة بيتنقلوا حوالين اللاعب (حتى لو في مدينة تانية)
+  const sg = segNear(ox), axis = Math.random() < 0.5 ? 'x' : 'z', roads = axis === 'x' ? roadZ : sg.rx, near = roads.filter(v => Math.abs(v - (axis === 'x' ? oz : ox)) < 260);
+  if (!near.length) return;
+  const rc = pick(near), side = Math.random() < 0.5 ? -1 : 1, dir = Math.random() < 0.5 ? -1 : 1;
+  const nx = axis === 'x' ? clamp(ox + rand(-260, 260), sg.x0+10, sg.x1-10) : rc + side*11, nz = axis === 'x' ? rc + side*11 : clamp(oz + rand(-260, 260), MIN_Z+10, MAX_Z-10);
+  if (Math.hypot(nx - ox, nz - oz) < 140) return;
+  p.axis = axis; p.dir = dir; p.x = nx; p.z = nz;
+  p.mesh.rotation.y = axis === 'x' ? (dir > 0 ? Math.PI/2 : -Math.PI/2) : (dir > 0 ? 0 : Math.PI);
+}
 function updatePeds(dt, ox, oz){
   if (gameMode === 'urgent') return;
   for (const p of peds){
     p[p.axis] += p.dir*p.speed*dt;
-    const lo = p.axis === 'x' ? MIN_X + 8 : MIN_Z + 8, hi = p.axis === 'x' ? MAX_X - 8 : MAX_Z - 8;
+    const sgp = segNear(p.x), lo = p.axis === 'x' ? sgp.x0 + 8 : MIN_Z + 8, hi = p.axis === 'x' ? sgp.x1 - 8 : MAX_Z - 8;
     if (p[p.axis] > hi) p[p.axis] = lo; else if (p[p.axis] < lo) p[p.axis] = hi;
     const dx = p.x - ox, dz = p.z - oz, near = !inInt && dx*dx + dz*dz < 150*150;
+    if (dx*dx + dz*dz > 600*600){ p.rt = (p.rt || 0) + dt; if (p.rt > 1.5){ p.rt = 0; relocPed(p, ox, oz); } continue; }
     p.mesh.visible = near;
     if (!near) continue;
     p.phase += dt*p.speed*3.9; animateHuman(p.mesh, p.phase, 0.5);
@@ -3061,15 +3521,16 @@ function frame(now){
     if (c.isMoto) c.mesh.userData.rider.visible = (mode === 'car' && car === c);
   }
   updatePeds(dt, o.x, o.z); updateRemotes(dt, o.x, o.z); netTick(now);
-  updateJobs(dt); updateCheckpoints(dt, now); updateSuspect(dt); updateRace(dt); updateDesert(dt); updateHighway(dt, now); updateModeUI(dt);
+  updateJobs(dt); updateCheckpoints(dt, now); updateSuspect(dt); updateRace(dt); updateDesert(dt); updateHighway(dt, now); updatePuffs(dt); updateModeUI(dt);
   if (gps){ gpsBeacon.rotation.y += dt; }
   updateSurvival(dt); updateCamera(dt); updateHUD(frameN, now);
   if (Math.abs(nightT - nightTarget) > 0.002){
     nightT += Math.sign(nightTarget - nightT)*Math.min(Math.abs(nightTarget - nightT), dt*0.6); applyTime();
   }
   sky.position.copy(camera.position); stars.position.copy(camera.position); skyUpdate(dt);
+  { const cxr = camera.position.x; for (const m of REGION_MESHES) m.visible = cxr > m.userData.rx0 - 1300 && cxr < m.userData.rx1 + 1300; }
   waterTex.offset.x = (now/1000)*0.004; waterTex.offset.y = (now/1000)*0.002;
-  if (frameN % 2 === 0) drawMini();
+  if (frameN % (COARSE ? 3 : 2) === 0) drawMini();
   if (phoneOpen && scr === 'map' && frameN % 15 === 0) drawBigMap();
   if (phoneOpen && scr === 'home' && frameN % 60 === 0) renderPhone();
   renderer.render(scene, camera);
@@ -3352,6 +3813,19 @@ function hwUpgrade(i, silent){
   }
   HW.car.mul = b.mul; HW.car.mesh.scale.setScalar(b.sc); HW.tier = i;
   if (!silent){ showToast('🎉 موتوسيكل جديد: ' + b.n + ' — أسرع وأقوى!', 3500); beep(660, 0.12); setTimeout(() => beep(990, 0.2), 140); }
+}
+const puffTex = (function(){ const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32,32,2,32,32,30); gr.addColorStop(0,'rgba(220,220,220,.9)'); gr.addColorStop(1,'rgba(220,220,220,0)'); g.fillStyle = gr; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
+const puffs = []; for (let i = 0; i < 26; i++){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:puffTex, transparent:true, depthWrite:false, opacity:0})); sp.visible = false; scene.add(sp); puffs.push({sp, t:0}); }
+let puffT = 0, puffI = 0;
+function updatePuffs(dt){
+  if (started && mode === 'car' && car && !inInt && Math.abs(car.speed) > 2 && fuel > 0){
+    puffT -= dt;
+    if (puffT <= 0){ puffT = 0.07 + (Math.abs(car.speed) > 25 ? 0.12 : 0); const p = puffs[puffI++ % puffs.length]; p.t = 1; p.sp.visible = true; p.sp.position.set(car.x - Math.sin(car.rot)*2.4 + (Math.random() - 0.5)*0.3, 0.4, car.z - Math.cos(car.rot)*2.4); p.sp.scale.set(0.4, 0.4, 1); }
+  }
+  for (const p of puffs) if (p.t > 0){
+    p.t -= dt*1.6; if (p.t <= 0){ p.sp.visible = false; p.sp.material.opacity = 0; continue; }
+    const sc = 0.4 + (1 - p.t)*1.8; p.sp.scale.set(sc, sc, 1); p.sp.position.y += dt*0.5; p.sp.material.opacity = p.t*0.35;
+  }
 }
 function updateHighway(dt, now){
   if (!HW.on || gameMode !== 'urgent' || !HW.car) return;
@@ -3942,6 +4416,12 @@ refreshG();
 
 drawMenuBg(); window.addEventListener('resize', drawMenuBg);
 
+/* تحكم الموبايل: تنضيف الإدخال لما الصفحة تتخبّى + منع القوائم والزووم الغلط */
+function releaseAllInput(){ try { for (const k in keys) keys[k] = false; joy.x = joy.y = 0; btn.hold = false; btn.nitro = false; joyId = null; lookId = null; joyBase.style.display = 'none'; hornOff(); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllInput(); });
+window.addEventListener('pagehide', releaseAllInput);
+document.addEventListener('contextmenu', e => { if (!/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) e.preventDefault(); });
+['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
 $('modelbl').textContent = MODES[gameMode].i + ' ' + MODES[gameMode].n;
 applyTime(); sharpenTextures();
 requestAnimationFrame(frame);
