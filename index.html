@@ -2867,7 +2867,9 @@ function clearWaiting(){ for (const p of WAIT.slice()) removePax(p); }
 let job = null, lastImpact = 0, spawnTimer = 0;
 function startJob(p){
   const urgent = p.urgent, straight = Math.hypot(p.dest.x - p.x, p.dest.z - p.z);
-  job = {pax:p, dest:p.dest, dist:0, t:0, impacts:0, urgent, vip:!!p.vip, preferred:!!p.preferred, label:p.label, limit: urgent ? straight/9.5 + 22 : 0, est: straight/12 + 15, left:0};
+  const rideCar = (mode === 'car' && car) ? car : null;
+  job = {pax:p, dest:p.dest, dist:0, t:0, impacts:0, urgent, vip:!!p.vip, preferred:!!p.preferred, label:p.label, limit: urgent ? straight/9.5 + 22 : 0, est: straight/12 + 15, left:0,
+    lastX:rideCar ? rideCar.x : null, lastZ:rideCar ? rideCar.z : null, arrivalHold:0};
   removePax(p);
   setGPS(p.dest.x, p.dest.z, p.dest.name);
   showToast((urgent ? '⏱️ مستعجل! ' : '✅ ركب ') + p.label + ' ← ' + p.dest.name, 3200); beep(740, 0.12);
@@ -2941,10 +2943,25 @@ function updateJobs(dt){
   }
   if (job){
     job.t += dt;
-    if (mode === 'car' && car && (car.isTaxi || car.isMoto)) job.dist += Math.abs(car.speed)*dt;
+    // عداد الأجرة يعتمد على المسافة الفعلية التي تحركتها السيارة، وليس على علم نوع السيارة أو قراءة السرعة.
+    if (mode === 'car' && car){
+      if (Number.isFinite(job.lastX) && Number.isFinite(job.lastZ)){
+        const moved = Math.hypot(car.x - job.lastX, car.z - job.lastZ);
+        if (moved < 80) job.dist += moved; // تجاهل قفزات النقل/إعادة التموضع
+      }
+      job.lastX = car.x; job.lastZ = car.z;
+    }
     if (job.urgent) job.left = job.limit - job.t;
-    if (mode === 'car' && car && (car.isTaxi || car.isMoto) && Math.hypot(job.dest.x - car.x, job.dest.z - car.z) < 14 && Math.abs(car.speed) < 6) finishJob();
-    else if (mode !== 'car' && job.t > 0){
+    if (mode === 'car' && car){
+      const arrivalD = Math.hypot(job.dest.x - car.x, job.dest.z - car.z);
+      const stopped = Math.abs(car.speed || 0) < 8;
+      // نطاق أوسع لأن نقطة الوقوف قد تكون على الرصيف أو خلف حدود التصادم.
+      if (arrivalD < 24 && stopped) finishJob();
+      else if (arrivalD < 38 && Math.abs(car.speed || 0) < 2.8){
+        job.arrivalHold = (job.arrivalHold || 0) + dt;
+        if (job.arrivalHold >= 1.1) finishJob();
+      } else job.arrivalHold = 0;
+    } else if (mode !== 'car' && job.t > 0){
       job.away = (job.away || 0) + dt;
       if (job.away > 40){ showToast('😠 الراكب مشي لإنك سبته!'); job = null; setGPS(null); }
     } else job.away = 0;
