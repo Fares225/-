@@ -569,6 +569,25 @@ input{-webkit-user-select:text;user-select:text}
 }
 #phone > #screen.home .apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 8px}
 
+
+/* NILEBYTE STUDIOS opening identity screen */
+#nbSplash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#142b4a 0%,#081426 48%,#030711 100%);opacity:1;visibility:visible;transition:opacity .85s ease,visibility .85s ease;touch-action:manipulation}
+#nbSplash:before,#nbSplash:after{content:"";position:absolute;width:min(70vw,650px);height:min(70vw,650px);border:1px solid rgba(236,184,55,.12);border-radius:50%;pointer-events:none}
+#nbSplash:after{width:min(90vw,850px);height:min(90vw,850px);border-color:rgba(63,148,255,.10)}
+#nbSplash .nb-orbit{position:absolute;width:min(58vw,520px);height:min(58vw,520px);border:1px solid transparent;border-top-color:rgba(255,199,72,.38);border-bottom-color:rgba(53,139,255,.28);border-radius:50%;transform:rotate(-28deg);animation:nbOrbit 7s linear infinite}
+#nbSplash .nb-mark{position:relative;z-index:1;width:clamp(118px,22vw,190px);height:clamp(118px,22vw,190px);display:grid;place-items:center;border:2px solid #dcae36;border-radius:30%;background:linear-gradient(145deg,rgba(23,42,67,.96),rgba(4,11,22,.98));box-shadow:0 0 0 7px rgba(220,174,54,.07),0 18px 65px rgba(0,0,0,.55),0 0 45px rgba(31,116,210,.18);transform:rotate(45deg);animation:nbRise 1s cubic-bezier(.2,.8,.2,1) both}
+#nbSplash .nb-mark span{transform:rotate(-45deg);font-family:Arial,sans-serif;font-size:clamp(55px,10vw,94px);font-weight:1000;letter-spacing:-12px;padding-right:10px;line-height:1;background:linear-gradient(130deg,#fff7cf 4%,#f8c83e 42%,#b97816 80%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 5px 22px rgba(255,190,35,.15)}
+#nbSplash .nb-name{position:relative;z-index:1;margin-top:12px;text-align:center;font-family:Arial,sans-serif;font-size:clamp(23px,5vw,42px);font-weight:900;letter-spacing:clamp(3px,1vw,8px);color:#f4f6fb;text-shadow:0 3px 20px #000}
+#nbSplash .nb-name b{color:#f4c34b}
+#nbSplash .nb-tag{position:relative;z-index:1;color:#9eb3ce;font:700 clamp(9px,1.6vw,12px)/1.4 Arial,sans-serif;letter-spacing:clamp(3px,.8vw,6px);margin-top:-7px}
+#nbSplash .nb-line{position:relative;z-index:1;width:clamp(100px,24vw,210px);height:2px;margin-top:10px;background:linear-gradient(90deg,transparent,#e9b83d,transparent);animation:nbGlow 1.8s ease-in-out infinite}
+#nbSplash .nb-skip{position:absolute;z-index:2;bottom:max(24px,env(safe-area-inset-bottom));border:1px solid rgba(235,190,73,.42);border-radius:30px;background:rgba(4,12,24,.55);color:#dce6f5;padding:9px 20px;font:700 13px Arial,sans-serif;cursor:pointer}
+#nbSplash.nb-hide{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes nbRise{from{opacity:0;transform:rotate(45deg) scale(.72)}to{opacity:1;transform:rotate(45deg) scale(1)}}
+@keyframes nbOrbit{to{transform:rotate(332deg)}}
+@keyframes nbGlow{0%,100%{opacity:.45;filter:brightness(.8)}50%{opacity:1;filter:brightness(1.5)}}
+@media(prefers-reduced-motion:reduce){#nbSplash *,#nbSplash:before,#nbSplash:after{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -614,6 +633,16 @@ input{-webkit-user-select:text;user-select:text}
   <div class="island"></div><div class="status"><span id="ptime"></span><span>5G ▂▄▆█ 🔋</span></div>
   <div id="screen"></div>
   <div class="home" data-act="home"><i></i></div>
+</div>
+
+
+<div id="nbSplash" role="presentation" aria-label="Nilebyte Studios">
+  <div class="nb-orbit"></div>
+  <div class="nb-mark" aria-hidden="true"><span>NB</span></div>
+  <div class="nb-name">NILEBYTE <b>STUDIOS</b></div>
+  <div class="nb-tag">INDEPENDENT GAME DEVELOPMENT STUDIO</div>
+  <div class="nb-line"></div>
+  <button class="nb-skip" id="nbSplashSkip" type="button">تخطي المقدمة</button>
 </div>
 
 <div id="start">
@@ -5207,6 +5236,17 @@ document.addEventListener('contextmenu', e => { if (!/INPUT|TEXTAREA/.test((e.ta
 $('modelbl').textContent = MODES[gameMode].i + ' ' + MODES[gameMode].n;
 applyTime(); sharpenTextures();
 requestAnimationFrame(frame);
+/* NILEBYTE intro: reveal the existing game menu after the studio ident */
+(function(){
+  const splash=document.getElementById('nbSplash');
+  if(!splash) return;
+  let closed=false;
+  const closeSplash=()=>{if(closed)return;closed=true;splash.classList.add('nb-hide');window.setTimeout(()=>{if(splash.parentNode)splash.parentNode.removeChild(splash);},900);};
+  const skip=document.getElementById('nbSplashSkip');
+  if(skip) skip.addEventListener('click',closeSplash);
+  window.setTimeout(closeSplash,3600);
+})();
+
 })();
 
 </script>
